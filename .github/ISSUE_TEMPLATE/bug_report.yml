@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible Dishweaver problem without sharing private recipe data.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "For setup questions, use Discussions. For security problems, see SECURITY.md. Never include passwords, tokens, private links, private recipe data, database backups or complete logs."
+  - type: input
+    id: version
+    attributes:
+      label: Dishweaver version
+      placeholder: The version shown on the GitHub release you installed, for example 0.2.13-preview
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Phone, Android version and source of the recipe
+      placeholder: Samsung Galaxy S22, Android 15, TikTok link, or screenshot import
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Explain the steps using fictional recipes or a public example where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happens?
+      description: Include only a short, redacted error message or screenshot if useful.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I checked my report and attachments for passwords, tokens, private links and personal data.
+          required: true

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+        </activity>
+
+        <activity android:name=".PublicPostActivity" android:exported="false" android:theme="@style/AppTheme.NoActionBar" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- The cook-mode timer buzzes when it finishes; this needs no runtime prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!--
+        Google's alpha speech SDK refuses even file-based recognition unless the calling app
+        holds audio access on this device. Dishweaver never records from the microphone and has
+        no fromMic()/AudioRecord code; the owner approves this only to transcribe a post's own
+        audio on this phone, and transcripts never leave the device.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+        The Family Command Center pairing screen can scan a QR code with the camera. Capacitor's
+        WebView asks for this permission when the scanner opens, so Android shows its own
+        "Allow Dishweaver to take pictures and record video?" prompt and the choice can be denied.
+        Dishweaver takes no photos or video and uploads no camera frames; the preview stays on the
+        phone and stops when the scanner closes.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Pairing still works by typing the six-digit code, so a camera is not required. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+</manifest>

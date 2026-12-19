@@ -1,0 +1,499 @@
+package app.reelcipe.cookbook;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Build;
+import android.view.WindowManager;
+import android.webkit.WebSettings;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.android.gms.tasks.Tasks;
+import com.google.android.gms.tasks.Task;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.GZIPInputStream;
+
+@CapacitorPlugin(name = "LocalCookbook", permissions = { @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }) })
+public class LocalCookbookPlugin extends Plugin {
+    private CookbookDatabase database;
+    private final OnDeviceRecipeAi recipeAi = new OnDeviceRecipeAi();
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean scanning = new AtomicBoolean(false);
+    private volatile boolean transcribing;
+    private String sharedText = "";
+    private String userAgent;
+    @Override public void load() {
+        database = new CookbookDatabase(getContext());
+        userAgent = WebSettings.getDefaultUserAgent(getContext());
+        SourceAudio.cleanStale(getContext());
+        receive(getActivity().getIntent());
+    }
+    private synchronized void receive(Intent intent) {
+        if (intent != null && Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
+            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (text != null) sharedText = text.substring(0, Math.min(26000, text.length()));
+        }
+    }
+    @Override protected void handleOnNewIntent(Intent intent) {
+        receive(intent); notifyListeners("sharedRecipe", new JSObject());
+    }
+    @PluginMethod public synchronized void readSharedText(PluginCall call) {
+        JSObject data = new JSObject(); data.put("text", sharedText); sharedText = "";
+        Intent launch = getActivity().getIntent(); if (launch != null) launch.removeExtra(Intent.EXTRA_TEXT);
+        call.resolve(data);
+    }
+    @PluginMethod public void list(PluginCall call) {
+        worker.execute(() -> { try { CookbookDatabase.Library library = database.list(); JSObject data = new JSObject(); data.put("recipes", new JSArray(library.recipes.toString())); data.put("skipped", library.skipped); call.resolve(data); } catch (Exception e) { call.reject("Your cookbook couldn't be opened. Your saved data has not been removed."); } });
+    }
+    @PluginMethod public void save(PluginCall call) {
+        JSObject recipe = call.getObject("recipe");
+        if (recipe == null) { call.reject("A recipe is required."); return; }
+        worker.execute(() -> { try { JSObject data = new JSObject(); org.json.JSONObject saved = database.save(recipe, call.getBoolean("trackSync", false), call.getBoolean("guardPending", false)); data.put("recipe", saved); data.put("skipped", saved == null); call.resolve(data); } catch (Exception e) { call.reject("The recipe couldn't be saved. Check the recipe fields and available device storage."); } });
+    }
+    @PluginMethod public void remove(PluginCall call) {
+        String id = call.getString("id", "");
+        if (!id.matches("[0-9a-fA-F-]{36}")) { call.reject("Invalid recipe ID."); return; }
+        worker.execute(() -> { try { boolean applied = database.remove(id, call.getBoolean("trackSync", false), call.getBoolean("guardPending", false)); JSObject data = new JSObject(); data.put("skipped", !applied); call.resolve(data); } catch (Exception e) { call.reject("The recipe couldn't be deleted."); } });
+    }
+    @PluginMethod public void readSyncChanges(PluginCall call) {
+        worker.execute(() -> { try { JSObject data = new JSObject(); data.put("changes", new JSArray(database.changes(call.getArray("ids")).toString())); call.resolve(data); } catch (Exception e) { call.reject("The sync journal could not be read. Your changes are still on this phone."); } });
+    }
+    @PluginMethod public void trackSyncChanges(PluginCall call) {
+        JSArray ids = call.getArray("ids", new JSArray());
+        worker.execute(() -> { try { database.trackChanges(ids); call.resolve(); } catch (Exception e) { call.reject("The sync journal could not be saved."); } });
+    }
+    @PluginMethod public void acknowledgeSyncChanges(PluginCall call) {
+        JSArray receipts = call.getArray("receipts", new JSArray());
+        worker.execute(() -> { try { database.acknowledgeChanges(receipts); call.resolve(); } catch (Exception e) { call.reject("The sync acknowledgement could not be saved. Sync will retry safely."); } });
+    }
+    @PluginMethod public void removeUnreadable(PluginCall call) {
+        JSArray list = call.getArray("ids");
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        if (list != null) for (int i = 0; i < list.length(); i++) ids.add(list.optString(i, ""));
+        worker.execute(() -> { try { JSObject data = new JSObject(); data.put("count", database.removeUnreadable(ids)); call.resolve(data); } catch (Exception e) { call.reject("The damaged recipes couldn't be deleted."); } });
+    }
+    @PluginMethod public void restore(PluginCall call) {
+        JSArray recipes = call.getArray("recipes");
+        if (recipes == null) { call.reject("A backup is required."); return; }
+        worker.execute(() -> { try { JSObject data = new JSObject(); data.put("count", database.restore(recipes, call.getBoolean("trackSync", false))); call.resolve(data); } catch (Exception e) { call.reject("This backup couldn't be restored. Existing recipes were not changed."); } });
+    }
+    @PluginMethod public void exportBackup(PluginCall call) {
+        String content = call.getString("content", "");
+        if (content.isEmpty() || content.length() > 20000000) { call.reject("The backup is too large."); return; }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, call.getString("name", "dishweaver-backup.json").replaceAll("[^A-Za-z0-9._-]", "-"));
+        startActivityForResult(call, intent, "backupResult");
+    }
+    @ActivityCallback private void backupResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) { JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return; }
+        worker.execute(() -> {
+            try {
+                try (OutputStream output = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+                    if (output == null) throw new IllegalStateException("Unavailable destination");
+                    output.write(call.getString("content", "").getBytes(StandardCharsets.UTF_8));
+                }
+                call.resolve();
+            } catch (Exception e) { call.reject("The backup couldn't be written. Your cookbook has not changed."); }
+        });
+    }
+    /** Sign-in state for the household's own Family Command Center server. */
+    @PluginMethod public void fccStatus(PluginCall call) {
+        worker.execute(() -> { try { call.resolve(FamilyCommandCenter.status(getContext())); } catch (Exception e) { call.reject(fccMessage(e)); } });
+    }
+    @PluginMethod public void fccConnect(PluginCall call) {
+        String baseUrl = call.getString("baseUrl", ""), profileId = call.getString("profileId", ""), secret = call.getString("secret", "");
+        worker.execute(() -> { try { call.resolve(FamilyCommandCenter.connect(getContext(), baseUrl, profileId, secret)); } catch (Exception e) { call.reject(fccMessage(e)); } });
+    }
+    @PluginMethod public void fccSignOut(PluginCall call) {
+        worker.execute(() -> call.resolve(FamilyCommandCenter.signOut(getContext())));
+    }
+    @PluginMethod public void fccUpload(PluginCall call) {
+        String recipe = call.getString("recipe", "");
+        worker.execute(() -> { try { call.resolve(FamilyCommandCenter.upload(getContext(), recipe)); } catch (Exception e) { call.reject(fccMessage(e)); } });
+    }
+    private static String fccMessage(Exception e) {
+        String message = e.getMessage();
+        return message == null || message.isEmpty() ? "Family Command Center couldn't be reached." : message;
+    }
+    @PluginMethod public void fetchSource(PluginCall call) {
+        String url = call.getString("url", "");
+        worker.execute(() -> {
+            try {
+                URI uri = SourceUrls.checked(url); long deadline = System.currentTimeMillis() + 20000;
+                for (int redirects = 0; redirects <= 4; redirects++) {
+                    int remaining = (int) (deadline - System.currentTimeMillis()); if (remaining <= 0) throw new IllegalStateException("Timed out");
+                    HttpURLConnection connection = PublicPages.open(uri);
+                    connection.setInstanceFollowRedirects(false); connection.setConnectTimeout(Math.min(remaining, 8000)); connection.setReadTimeout(Math.min(remaining, 8000));
+                    connection.setRequestProperty("User-Agent", SourceUrls.fetchAgent(uri, userAgent)); connection.setRequestProperty("Accept", "text/html");
+                    try {
+                        int status = connection.getResponseCode();
+                        if (status >= 300 && status < 400) {
+                            String location = connection.getHeaderField("Location"); if (location == null) throw new IllegalStateException("Missing redirect");
+                            uri = SourceUrls.checked(uri.resolve(location).toString()); continue;
+                        }
+                        if (status < 200 || status >= 300 || connection.getContentLengthLong() > 2000000) throw new IllegalStateException("Unavailable public page");
+                        InputStream raw = connection.getInputStream();
+                        try (InputStream input = "gzip".equalsIgnoreCase(connection.getContentEncoding()) ? new GZIPInputStream(raw) : raw; ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+                            byte[] chunk = new byte[8192]; int count;
+                            while ((count = input.read(chunk)) != -1) {
+                                if (buffer.size() + count > 2000000 || System.currentTimeMillis() > deadline) throw new IllegalStateException("Page limit reached");
+                                buffer.write(chunk, 0, count);
+                            }
+                            JSObject data = new JSObject(); data.put("html", buffer.toString(StandardCharsets.UTF_8.name())); data.put("finalUrl", uri.toString()); call.resolve(data); return;
+                        }
+                    } finally { connection.disconnect(); }
+                }
+                throw new IllegalStateException("Too many redirects");
+            } catch (Exception e) { call.reject("This platform didn't provide accessible public recipe text."); }
+        });
+    }
+    @PluginMethod public void readPublicPost(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or post is already being read."); return; }
+        try {
+            String source = call.getString("sourceUrl", ""); TikTokPosts.id(source);
+            Intent intent = new Intent(getContext(), PublicPostActivity.class); intent.putExtra("sourceUrl", source);
+            intent.putExtra("automatic", call.getBoolean("automatic", false));
+            String caption = call.getString("caption", ""); intent.putExtra("caption", caption.substring(0, Math.min(20000, caption.length())));
+            startActivityForResult(call, intent, "postResult");
+        } catch (Exception e) { scanning.set(false); call.reject("Open a resolved TikTok post, or choose a saved recipe image."); }
+    }
+    @ActivityCallback private void postResult(PluginCall call, ActivityResult result) {
+        scanning.set(false); if (call == null) return;
+        Intent returned = result.getData(); JSObject data = new JSObject();
+        if (result.getResultCode() != Activity.RESULT_OK || returned == null) { data.put("cancelled", true); call.resolve(data); return; }
+        String text = returned.getStringExtra("text"), method = returned.getStringExtra("method");
+        if (text == null || (!"image".equals(method) && !"caption".equals(method))) { call.reject("The post couldn't be read. Try a saved recipe image."); return; }
+        String slide = returned.getStringExtra("slideText");
+        data.put("text", text.substring(0, Math.min(24000, text.length()))); data.put("slideText", slide == null ? "" : slide.substring(0, Math.min(4000, slide.length())));
+        try { data.put("slides", new com.getcapacitor.JSArray(returned.getStringExtra("slidesJson"))); }
+        catch (Exception ignored) { data.put("slides", new com.getcapacitor.JSArray()); }
+        data.put("totalSlides", returned.getIntExtra("totalSlides", 0)); data.put("slidesComplete", returned.getBooleanExtra("slidesComplete", false));
+        data.put("method", method); data.put("sourceUrl", call.getString("sourceUrl", "")); call.resolve(data);
+    }
+    /**
+     * Keeps the post's own cover photo as a small local JPEG. The page's image address expires,
+     * so only the downscaled copy is returned; the address is never logged.
+     */
+    @PluginMethod public void fetchCoverImage(PluginCall call) {
+        String url = call.getString("url", "");
+        worker.execute(() -> {
+            JSObject data = new JSObject();
+            try { data.put("cover", CoverImage.download(url, userAgent)); }
+            catch (Exception | OutOfMemoryError e) { data.put("cover", ""); }
+            call.resolve(data);
+        });
+    }
+    @PluginMethod public void pickCover(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or post is already being read."); return; }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("image/*");
+        try { startActivityForResult(call, intent, "coverResult"); } catch (Exception e) { scanning.set(false); call.reject("An image picker isn't available on this device."); }
+    }
+    @ActivityCallback private void coverResult(PluginCall call, ActivityResult result) {
+        if (call == null) { scanning.set(false); return; }
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) { scanning.set(false); JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return; }
+        worker.execute(() -> {
+            Bitmap photo = null;
+            try {
+                photo = ImageTextReader.read(getContext().getContentResolver(), uri);
+                JSObject data = new JSObject(); data.put("cover", CoverImage.dataUrl(photo)); call.resolve(data);
+            } catch (OutOfMemoryError e) { call.reject("This photo needs too much memory. Try a smaller image."); }
+            catch (Exception e) { call.reject("That photo couldn't be read. Choose a JPEG or PNG under 10 MB."); }
+            finally { if (photo != null) photo.recycle(); scanning.set(false); }
+        });
+    }
+    /** Shares a recipe the cook chose to share; nothing is sent without this action. */
+    @PluginMethod public void shareText(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text.trim().isEmpty() || text.length() > 60000) { call.reject("There is nothing to share."); return; }
+        String title = call.getString("title", "Recipe");
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, text);
+        if (title != null && !title.isEmpty()) intent.putExtra(Intent.EXTRA_SUBJECT, title.substring(0, Math.min(180, title.length())));
+        Intent chooser = Intent.createChooser(intent, "Share recipe");
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(chooser);
+        call.resolve();
+    }
+    /** Keeps the screen lit only while cook mode is open, then releases it. */
+    @PluginMethod public void setAwake(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        Activity activity = getActivity();
+        if (activity == null) { call.reject("No screen is open."); return; }
+        activity.runOnUiThread(() -> {
+            if (on) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            JSObject data = new JSObject(); data.put("on", on); call.resolve(data);
+        });
+    }
+    @PluginMethod public void scanVideo(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or video is already being read."); return; }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("video/*");
+        try { startActivityForResult(call, intent, "videoResult"); } catch (Exception e) { scanning.set(false); call.reject("A video picker isn't available on this device."); }
+    }
+    @PluginMethod public void aiStatus(PluginCall call) { recipeAi.check(call); }
+    @PluginMethod public void downloadAi(PluginCall call) { recipeAi.download(call, data -> notifyListeners("aiDownload", data)); }
+    @PluginMethod public void analyzeRecipe(PluginCall call) { recipeAi.analyze(call); }
+    @PluginMethod public void analyzeSections(PluginCall call) { recipeAi.sections(call); }
+    @PluginMethod public void cancelAi(PluginCall call) { recipeAi.cancel(); call.resolve(); }
+    private static final int MAX_IMAGES = 6;
+    /**
+     * Reads one to six chosen screenshots or photos in order. Each keeps its own thumbnail so a
+     * batch of separate recipe cards becomes separate drafts; nothing leaves the phone.
+     */
+    @PluginMethod public void scanImages(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or post is already being read."); return; }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(call, intent, "imagesResult"); } catch (Exception e) { scanning.set(false); call.reject("An image picker isn't available on this device."); }
+    }
+    @ActivityCallback private void imagesResult(PluginCall call, ActivityResult result) {
+        if (call == null) { scanning.set(false); return; }
+        Intent returned = result.getData();
+        List<Uri> uris = new ArrayList<>();
+        if (result.getResultCode() == Activity.RESULT_OK && returned != null) {
+            ClipData clip = returned.getClipData();
+            if (clip != null) for (int index = 0; index < clip.getItemCount() && uris.size() < MAX_IMAGES; index++) uris.add(clip.getItemAt(index).getUri());
+            if (uris.isEmpty() && returned.getData() != null) uris.add(returned.getData());
+        }
+        if (uris.isEmpty()) { scanning.set(false); JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return; }
+        worker.execute(() -> {
+            TextRecognizer recognizer = null;
+            JSArray texts = new JSArray(); JSArray covers = new JSArray();
+            try {
+                recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
+                for (Uri uri : uris) {
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) break;
+                    Bitmap image = null; Task<Text> pending = null; String text = "";
+                    try {
+                        image = ImageTextReader.read(getContext().getContentResolver(), uri);
+                        covers.put(CoverImage.dataUrl(image));
+                        pending = recognizer.process(InputImage.fromBitmap(image, 0));
+                        text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)), TimeUnit.NANOSECONDS).getText().trim();
+                    } catch (OutOfMemoryError | Exception e) { covers.put(""); text = ""; }
+                    finally {
+                        if (image != null) {
+                            Bitmap owned = image;
+                            if (pending == null || pending.isComplete()) owned.recycle();
+                            else pending.addOnCompleteListener(ignored -> owned.recycle());
+                        }
+                    }
+                    texts.put(text.substring(0, Math.min(24000, text.length())));
+                }
+                if (texts.length() == 0) { call.reject("No readable text was found. Choose clearer recipe images or screenshots."); return; }
+                JSObject data = new JSObject(); data.put("texts", texts); data.put("covers", covers); call.resolve(data);
+            } catch (OutOfMemoryError e) { call.reject("These images need too much memory. Try fewer or smaller screenshots."); }
+            catch (Exception e) { call.reject("The images couldn't be read. Choose supported recipe images under 10 MB each."); }
+            finally { if (recognizer != null) recognizer.close(); scanning.set(false); }
+        });
+    }
+    @ActivityCallback private void videoResult(PluginCall call, ActivityResult result) {
+        if (call == null) { scanning.set(false); return; }
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) { scanning.set(false); JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return; }
+        worker.execute(() -> {
+            MediaMetadataRetriever retriever = null; TextRecognizer recognizer = null;
+            try {
+                retriever = new MediaMetadataRetriever(); recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                retriever.setDataSource(getContext(), uri);
+                long duration = Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+                if (duration <= 0 || duration > 300000) { call.reject("Choose a video no longer than 5 minutes."); return; }
+                Set<String> lines = new LinkedHashSet<>(); int characters = 0;
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+                for (int i = 0; i < 12 && characters < 24000; i++) {
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) throw new IllegalStateException("Scan timed out");
+                    long time = (long) (duration * 1000L * (i + 0.5) / 12);
+                    Bitmap frame = Build.VERSION.SDK_INT >= 27 ? retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280) : retriever.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST);
+                    if (frame == null) continue;
+                    Task<Text> pending = null;
+                    try {
+                        pending = recognizer.process(InputImage.fromBitmap(frame, 0));
+                        String text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)), TimeUnit.NANOSECONDS).getText();
+                        for (String line : text.split("\n")) {
+                            String clean = line.trim();
+                            if (characters + clean.length() + 1 > 24000) break;
+                            if (!clean.isEmpty() && lines.add(clean)) characters += clean.length() + 1;
+                        }
+                    } finally {
+                        // A timeout does not cancel ML Kit's in-flight read of this bitmap.
+                        if (pending == null || pending.isComplete()) frame.recycle();
+                        else pending.addOnCompleteListener(ignored -> frame.recycle());
+                    }
+                }
+                JSObject data = new JSObject(); data.put("text", String.join("\n", lines)); call.resolve(data);
+            } catch (OutOfMemoryError e) { call.reject("This video needs more memory than is available. Try a smaller video or paste the caption."); }
+            catch (Exception e) { call.reject("The video's on-screen text couldn't be read. Try a saved MP4, or paste the caption."); }
+            finally { if (recognizer != null) recognizer.close(); try { if (retriever != null) retriever.release(); } catch (Exception ignored) {} scanning.set(false); }
+        });
+    }
+    private static JSObject speechData(SpeechBridge.Outcome outcome) {
+        JSObject data = new JSObject();
+        data.put("status", outcome.status); data.put("mode", outcome.mode);
+        data.put("completed", outcome.completed); data.put("noSpeech", outcome.noSpeech);
+        data.put("truncated", outcome.truncated);
+        data.put("elapsedMs", outcome.elapsedMs); data.put("errorCode", outcome.errorCode);
+        if (!outcome.message.isEmpty()) data.put("message", outcome.message);
+        return data;
+    }
+    @PluginMethod public void speechStatus(PluginCall call) {
+        int mode = call.getInt("mode", SpeechBridge.MODE_ADVANCED);
+        worker.execute(() -> call.resolve(speechData(SpeechBridge.status(mode))));
+    }
+    @PluginMethod public void downloadSpeech(PluginCall call) {
+        int mode = call.getInt("mode", SpeechBridge.MODE_ADVANCED);
+        worker.execute(() -> {
+            SpeechBridge.Outcome outcome = SpeechBridge.download(mode, (downloaded, total, complete) -> {
+                JSObject data = new JSObject();
+                data.put("mode", mode == SpeechBridge.MODE_ADVANCED ? "advanced" : "basic");
+                data.put("downloadedBytes", Math.max(0, downloaded)); data.put("totalBytes", Math.max(0, total)); data.put("complete", complete);
+                notifyListeners("speechDownload", data);
+            });
+            call.resolve(speechData(outcome));
+        });
+    }
+    @PluginMethod public void requestSpeechPermission(PluginCall call) {
+        if (getPermissionState("audio") == PermissionState.GRANTED) {
+            JSObject data = new JSObject(); data.put("granted", true); call.resolve(data); return;
+        }
+        requestPermissionForAlias("audio", call, "audioPermissionResult");
+    }
+    @PermissionCallback private void audioPermissionResult(PluginCall call) {
+        if (call == null) return;
+        JSObject data = new JSObject();
+        data.put("granted", getPermissionState("audio") == PermissionState.GRANTED);
+        call.resolve(data);
+    }
+    /**
+     * Downloads the post's own creator-offered media, transcribes it on this phone and deletes it.
+     * Never accepts a playback-only address, never logs the signed URL and never leaves the file behind.
+     */
+    @PluginMethod public void transcribeMedia(PluginCall call) {
+        String address = call.getString("url", "");
+        String source = call.getString("sourceUrl", "");
+        long rangeStart = call.getData().optLong("startMs", -1L);
+        long rangeEnd = call.getData().optLong("endMs", -1L);
+        boolean readVideoText = call.getBoolean("readVideoText", false);
+        boolean selectedWindow = rangeStart >= 0 || rangeEnd >= 0;
+        boolean resolved = false;
+        try { TikTokPosts.id(source); resolved = true; } catch (Exception ignored) { }
+        if (!resolved && !SourceUrls.facebookPost(source)) { call.reject("Open a resolved TikTok or Facebook post before transcribing its audio.", "SPEECH_SOURCE"); return; }
+        if (selectedWindow && (rangeStart < 0 || rangeEnd <= rangeStart || rangeEnd - rangeStart > SourceAudio.MAX_DURATION_MS)) {
+            call.reject("Choose a start before the end, with at most ten minutes of video.", "SPEECH_RANGE"); return;
+        }
+        boolean speechPermission = getPermissionState("audio") == PermissionState.GRANTED;
+        if (!speechPermission && !readVideoText) {
+            JSObject data = new JSObject(); data.put("needsPermission", true); call.resolve(data); return;
+        }
+        if (transcribing) { call.reject("Audio is already being transcribed.", "SPEECH_BUSY"); return; }
+        transcribing = true;
+        worker.execute(() -> {
+            SourceAudio.Media media = null;
+            File window = null;
+            try {
+                // OCR uses the bundled recognizer and also works without speech setup/permission.
+                int mode = SpeechBridge.MODE_ADVANCED;
+                boolean speechReady = false;
+                if (speechPermission) {
+                    SpeechBridge.Outcome ready = SpeechBridge.status(SpeechBridge.MODE_ADVANCED);
+                    speechReady = "available".equals(ready.status);
+                    if (!speechReady) {
+                        SpeechBridge.Outcome basic = SpeechBridge.status(SpeechBridge.MODE_BASIC);
+                        if ("available".equals(basic.status)) { mode = SpeechBridge.MODE_BASIC; speechReady = true; }
+                    }
+                }
+                if (speechPermission && !speechReady && !readVideoText) {
+                    JSObject data = new JSObject(); data.put("needsSetup", true); call.resolve(data); return;
+                }
+                media = SourceAudio.download(getContext(), address, userAgent, source, readVideoText, selectedWindow);
+                long offsetMs = selectedWindow ? rangeStart : 0;
+                long endMs = selectedWindow ? rangeEnd : media.durationMs;
+                if (endMs > media.durationMs + 1000) throw new IllegalArgumentException("That end time is past the end of the post.");
+                endMs = Math.min(endMs, media.durationMs);
+                if (endMs <= offsetMs) throw new IllegalArgumentException("Choose a recipe window inside the video.");
+                VideoTextReader.Result video = readVideoText ? VideoTextReader.read(media.file, offsetMs, endMs) : null;
+                JSObject data = new JSObject();
+                if (!media.hasAudio) { data.put("noSpeech", true); data.put("completed", true); data.put("status", "complete"); }
+                else if (!speechPermission) data.put("needsPermission", true);
+                else if (!speechReady) data.put("needsSetup", true);
+                else {
+                    try {
+                        File audio = media.file;
+                        if (selectedWindow) { window = SourceAudio.extractRange(getContext(), media.file, offsetMs, endMs); audio = window; }
+                        SpeechBridge.Outcome outcome = SpeechBridge.transcribe(audio, mode, new AtomicBoolean(false), offsetMs);
+                        data = speechData(outcome);
+                        JSArray segments = new JSArray(); JSArray starts = new JSArray(); StringBuilder transcript = new StringBuilder();
+                        for (int index = 0; index < outcome.segments.size(); index++) {
+                            String segment = outcome.segments.get(index); segments.put(segment);
+                            Long start = index < outcome.segmentStartMs.size() ? outcome.segmentStartMs.get(index) : null;
+                            starts.put(start == null ? 0L : start.longValue());
+                            if (transcript.length() > 0) transcript.append(' ');
+                            transcript.append(segment);
+                        }
+                        data.put("segments", segments); data.put("segmentStartMs", starts); data.put("transcript", transcript.toString());
+                    } catch (Exception error) {
+                        // A speech failure must not discard the text already read from the video.
+                        data.put("status", "error"); data.put("completed", false);
+                        data.put("message", "The audio couldn't be transcribed. Any printed recipe text was kept.");
+                    }
+                }
+                data.put("bytes", media.bytes); data.put("durationMs", media.durationMs); data.put("sourceUrl", source);
+                data.put("rangeStartMs", offsetMs); data.put("rangeEndMs", endMs);
+                if (video != null) {
+                    JSArray frames = new JSArray();
+                    for (VideoTextReader.Frame frame : video.frames) {
+                        JSObject value = new JSObject(); value.put("startMs", frame.startMs); value.put("text", frame.text); frames.put(value);
+                    }
+                    data.put("videoFrames", frames); data.put("videoTextIncomplete", video.incomplete); data.put("videoTextMessage", video.message);
+                }
+                call.resolve(data);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "The post's audio couldn't be transcribed." : e.getMessage(), "SPEECH_MEDIA");
+            } finally {
+                SourceAudio.delete(window);
+                SourceAudio.delete(media == null ? null : media.file);
+                transcribing = false;
+            }
+        });
+    }
+    @Override protected void handleOnPause() { recipeAi.setForeground(false); }
+    @Override protected void handleOnResume() { recipeAi.setForeground(true); }
+    @Override protected void handleOnDestroy() { recipeAi.close(); worker.execute(() -> database.close()); worker.shutdown(); }
+}

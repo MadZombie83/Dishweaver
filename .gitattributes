@@ -1,0 +1,8 @@
+# Keep binary assets exact.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.jar binary

@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Dishweaver",
+  "short_name": "Dishweaver",
+  "description": "Find it anywhere. Cook it at home.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDF0DB",
+  "theme_color": "#3E5F4A",
+  "icons": [
+    {
+      "src": "/brand/dishweaver-web-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/dishweaver-web-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

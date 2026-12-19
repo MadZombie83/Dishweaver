@@ -1,0 +1,6 @@
+Sample photo: Spaghetti aglio e olio, by IgorCalzone1.
+Source: https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Unmodified downloaded image. Interface displays a crop using object-fit: cover.
+Displayed crop licensed under CC BY-SA 4.0. Photo is illustrative, not a photograph of the exact sample recipe.

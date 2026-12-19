@@ -1,0 +1,39 @@
+node_modules/
+test-results/
+work/
+dist/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+.env*
+*.keystore
+*.jks
+tools/speech-probe/.gradle/
+tools/speech-probe/.kotlin/
+tools/speech-probe/app/build/
+tools/speech-probe/build/
+
+# Local migration archive, recipe data, and generated packages
+/archive/
+/backups/
+/releases/
+/.freebuff/
+.directory
+android/.kotlin/
+
+# Local agent/account configuration is never source history.
+/.aws/
+/.codex/
+/.agents/
+
+# Public release artifacts and local workspace notes
+*.apk
+*.aab
+*.idsig
+/ORGANIZATION.txt
+/START-HERE.txt
+/AGENTS.md
+/FREEBUFF-HANDOFF.md
+/BUILD-STATUS.md
+/Assets/Dishweaver-Brand-Assets/CODEX-FREEBUFF-HANDOFF.md
