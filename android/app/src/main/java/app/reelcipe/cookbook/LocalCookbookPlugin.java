@@ -204,6 +204,63 @@ public class LocalCookbookPlugin extends Plugin {
         data.put("totalSlides", returned.getIntExtra("totalSlides", 0)); data.put("slidesComplete", returned.getBooleanExtra("slidesComplete", false));
         data.put("method", method); data.put("sourceUrl", call.getString("sourceUrl", "")); call.resolve(data);
     }
+    /** Reads a TikTok photo post's public slides with on-device OCR, without opening the player. */
+    @PluginMethod public void readPostImages(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or post is already being read."); return; }
+        JSArray input = call.getArray("urls");
+        List<String> urls = new ArrayList<>();
+        try {
+            if (input != null) for (int index = 0; index < input.length() && index < PostImages.MAX_IMAGES; index++) {
+                Object value = input.opt(index);
+                PostImages.checked(value);
+                urls.add((String) value);
+            }
+            if (urls.isEmpty()) throw new IllegalArgumentException("No slides");
+        } catch (Exception e) {
+            scanning.set(false);
+            call.reject("These post images couldn't be read. Choose a saved recipe image instead.");
+            return;
+        }
+        worker.execute(() -> {
+            TextRecognizer recognizer = null;
+            JSArray slides = new JSArray();
+            boolean complete = true;
+            try {
+                recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
+                for (int index = 0; index < urls.size(); index++) {
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining <= 0) { complete = false; break; }
+                    Bitmap image = null; Task<Text> pending = null; String text = "";
+                    try {
+                        image = PostImages.download(urls.get(index), userAgent);
+                        if (image == null) complete = false;
+                        else {
+                            pending = recognizer.process(InputImage.fromBitmap(image, 0));
+                            Text recognized = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)), TimeUnit.NANOSECONDS);
+                            text = RecipeSlideReader.read(recognized);
+                        }
+                    } catch (OutOfMemoryError | Exception e) { complete = false; }
+                    finally {
+                        if (image != null) {
+                            Bitmap owned = image;
+                            if (pending == null || pending.isComplete()) owned.recycle();
+                            else pending.addOnCompleteListener(ignored -> owned.recycle());
+                        }
+                    }
+                    JSObject slide = new JSObject();
+                    slide.put("index", index + 1);
+                    slide.put("text", text.substring(0, Math.min(12000, text.length())));
+                    slides.put(slide);
+                }
+                JSObject data = new JSObject();
+                data.put("slides", slides); data.put("slidesComplete", complete && slides.length() == urls.size());
+                call.resolve(data);
+            } catch (OutOfMemoryError e) { call.reject("These post images need too much memory. Try a saved recipe image instead."); }
+            catch (Exception e) { call.reject("These post images couldn't be read. Choose a saved recipe image instead."); }
+            finally { if (recognizer != null) recognizer.close(); scanning.set(false); }
+        });
+    }
     /**
      * Keeps the post's own cover photo as a small local JPEG. The page's image address expires,
      * so only the downscaled copy is returned; the address is never logged.

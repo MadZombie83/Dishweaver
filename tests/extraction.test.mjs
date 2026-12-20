@@ -4,7 +4,7 @@ import { extractCaption, findStructuredRecipe, structuredSteps, draftFromPostPar
 import { facebookPostCaption } from '../src/lib/facebook.ts';
 import { parseVideoUrl } from '../src/lib/platforms.ts';
 import { recipeSchema, sampleCaption } from '../src/lib/recipe.ts';
-import { publicTikTokCaption } from '../src/lib/tiktok.ts';
+import { publicTikTokCaption, publicTikTokSlides } from '../src/lib/tiktok.ts';
 import { readFileSync } from 'node:fs';
 
 const examples = JSON.parse(readFileSync(new URL('./fixtures/tiktok-examples.json',import.meta.url),'utf8'));
@@ -87,6 +87,61 @@ test('TikTok page data reads only the requested public item and preserves creato
   for (const invalid of [{...item,id:'7688501992087473439'},{...item,privateItem:true},{...item,isProhibited:true},{...item,forFriend:true},{...item,takeDown:true},{...item,desc:{}},{...item,id:'bad'}]) assert.equal(publicTikTokCaption(data(invalid),source),null);
   assert.equal(publicTikTokCaption({},source),null);
   assert.equal(publicTikTokCaption(null,source),null);
+});
+
+test('TikTok photo post data lists only its own public slide images on media hosts', () => {
+  const source = 'https://www.tiktok.com/@macro_cravings/photo/7678427812369304862';
+  const item = {id:'7678427812369304862',desc:'Dinner ideas',author:{uniqueId:'macro_cravings'},imagePost:{images:[
+    {imageURL:{urlList:['https://p19-common-sign.tiktokcdn-us.com/tos-useast8-i-photomode-tx2/slide-1~tplv-photomode-image.jpeg?x=1']}},
+    {imageURL:{urlList:['https://evil.test/slide.jpg','https://p16-common-sign.tiktokcdn-us.com/tos-useast8-i-photomode-tx2/slide-2~tplv-photomode-image.jpeg?x=2']}},
+    {imageURL:{urlList:['http://p16-common-sign.tiktokcdn-us.com/insecure.jpg']}},
+  ]}};
+  const data = value => ({__DEFAULT_SCOPE__:{'webapp.reflow.video.detail':{itemInfo:{itemStruct:value}}}});
+  assert.deepEqual(publicTikTokSlides(data(item),source),[
+    'https://p19-common-sign.tiktokcdn-us.com/tos-useast8-i-photomode-tx2/slide-1~tplv-photomode-image.jpeg?x=1',
+    'https://p16-common-sign.tiktokcdn-us.com/tos-useast8-i-photomode-tx2/slide-2~tplv-photomode-image.jpeg?x=2',
+  ]);
+  assert.deepEqual(publicTikTokSlides(data({...item,id:'7688501992087473439'}),source),[]);
+  assert.deepEqual(publicTikTokSlides(data({...item,privateItem:true}),source),[]);
+  assert.deepEqual(publicTikTokSlides(data({...item,takeDown:true}),source),[]);
+  assert.deepEqual(publicTikTokSlides(data({...item,imagePost:{images:[]}}),source),[]);
+  assert.deepEqual(publicTikTokSlides(data(item),'https://www.tiktok.com/@macro_cravings/video/7678427812369304862'),[]);
+  assert.equal(publicTikTokSlides(data({...item,imagePost:{images:Array.from({length:25},(_,index)=>({imageURL:{urlList:[`https://p16-common-sign.tiktokcdn-us.com/a-${index}.jpeg`]}}))}}),source).length,20);
+  assert.deepEqual(publicTikTokSlides({},source),[]);
+  assert.deepEqual(publicTikTokSlides(null,source),[]);
+});
+
+test('a Procedure heading splits printed recipe cards like an Instructions heading', () => {
+  const value = extractCaption('MUSHROOM SWISS PATTY MELT\nServings: 4\nIngredients\n1 lb ground beef\n4 slices Swiss cheese\nSalt to taste\nProcedure\n1. Season ground beef and shape into patties.\n2. Cook the patties until browned.\n3. Serve hot.');
+  assert.equal(value.title,'MUSHROOM SWISS PATTY MELT');
+  assert.deepEqual(value.ingredients,['1 lb ground beef','4 slices Swiss cheese','Salt to taste']);
+  assert.deepEqual(value.steps,['Season ground beef and shape into patties.','Cook the patties until browned.','Serve hot.']);
+  const untitled = extractCaption('Ingredients\n1 egg\nProcedure\nPeel the egg.');
+  assert.equal(untitled.title,'Untitled recipe');
+  assert.deepEqual(untitled.ingredients,['1 egg']);
+  assert.deepEqual(untitled.steps,['Peel the egg.']);
+  const [card] = draftsFromSlides('',[{index:1,text:'MUSHROOM SWISS PATTY MELT\nProcedure\n1. Peel the mushrooms.'}],{sourceUrl:'https://www.tiktok.com/@macro_cravings/photo/7678427812369304862',platform:'TikTok'});
+  assert.equal(card.title,'MUSHROOM SWISS PATTY MELT');
+  assert.deepEqual(card.steps,['Peel the mushrooms.']);
+});
+
+test('a photo slideshow with title-only slides gives one draft per recipe card', () => {
+  const metadata = {sourceUrl:'https://www.tiktok.com/@macro_cravings/photo/7678427812369304862',platform:'TikTok',creator:'macro_cravings'};
+  const slides = [
+    {index:1,text:"Dinner ideas HE'LL want on REPEAT"},
+    {index:2,text:'MUSHROOM SWISS PATTY MELT'},
+    {index:3,text:'MUSHROOM SWISS PATTY MELT\nIngredients\n1 lb ground beef\n4 slices Swiss cheese\nSalt to taste\nInstructions\nSeason ground beef and shape into patties.\nCook the patties until browned.\nServe hot.'},
+    {index:4,text:'Cheesy Beef & Rotini Bake'},
+    {index:5,text:'Cheesy Beef & Rotini Bake\nIngredients\n1 lb ground beef\n12 oz rotini pasta\nSalt & black pepper to taste\nInstructions\nCook rotini until al dente.\nTop with mozzarella and bake for 15-20 minutes.'},
+    {index:6,text:'Bacon Fried Potatoes & Onions'},
+    {index:7,text:'Bacon Fried Potatoes & Onions\nIngredients\n6 slices bacon, chopped\n2 tbsp olive oil\nSalt to taste\nInstructions\nCook bacon until crispy.\nAdd potatoes and cook until golden.'},
+  ];
+  const drafts = draftsFromSlides('Looking for a recipe ideas to cook at home?',slides,metadata,true);
+  assert.deepEqual(drafts.map(draft=>draft.title),['MUSHROOM SWISS PATTY MELT','Cheesy Beef & Rotini Bake','Bacon Fried Potatoes & Onions']);
+  for (const draft of drafts) {
+    assert.ok(draft.ingredients.length >= 3); assert.ok(draft.steps.length >= 2);
+    assert.equal(recipeSchema.safeParse(draft).success,true); assert.equal(draft.creator,'macro_cravings');
+  }
 });
 
 test('single-paragraph TikTok captions split cooking sentences without guessing ingredients or amounts', () => {

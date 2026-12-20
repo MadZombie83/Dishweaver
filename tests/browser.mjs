@@ -239,7 +239,7 @@ try {
     window.mockSource = {html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};
     window.Capacitor = {
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','remove','removeUnreadable','readPublicPost','aiStatus','downloadAi','analyzeRecipe','cancelAi','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]}
       ],
       nativeCallback:(plugin,method,options,callback)=>{
@@ -272,6 +272,7 @@ try {
         if (method === 'readPublicPost' && window.mockInitialShare) return {text:window.mockInitialShare.caption,slideText:'Crockpot Pierogi Casserole',method:'caption',sourceUrl:options.sourceUrl};
         if (method === 'fetchSource') return window.mockSource;
         if (method === 'fetchCoverImage') return {cover:window.mockCover || ''};
+        if (method === 'readPostImages') return window.mockPostImagesResult || {slides:[],totalSlides:0,slidesComplete:false};
         if (method === 'readPublicPost') {
           if (window.mockPostFailure) throw new Error(window.mockPostFailure);
           return {...window.mockPostResult,sourceUrl:options.sourceUrl};
@@ -339,7 +340,41 @@ try {
   await page.screenshot({path:join(output,'android-native-mock-post-caption-desktop.png'),animations:'disabled'});
   await page.setViewportSize({width:412,height:915});
   await page.keyboard.press('Escape');
-  await page.evaluate(()=>{window.mockSource={html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};window.mockPostResult={text:'',method:'caption',cancelled:true};});
+  const photoSlidesHtml = '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">' + JSON.stringify({__DEFAULT_SCOPE__:{'webapp.reflow.video.detail':{itemInfo:{itemStruct:{id:'7678427812369304862',desc:'Looking for a recipe ideas to cook at home? Check these out',author:{uniqueId:'macro_cravings'},imagePost:{images:Array.from({length:7},(_,index)=>({imageURL:{urlList:[`https://p19-common-sign.tiktokcdn-us.com/tos-useast8-i-photomode-tx2/slide-${index+1}~tplv-photomode-image.jpeg?x=${index+1}`]}}))}}}}}}) + '</script>';
+  await page.evaluate(html=>{
+    window.mockSource={html,finalUrl:'https://www.tiktok.com/@macro_cravings/photo/7678427812369304862?_r=1&_t=ZT-9CMthIt6wKD'};
+    window.mockPostResult={text:'',method:'caption',cancelled:true};
+    window.mockPostImagesResult={totalSlides:7,slidesComplete:true,slides:[
+      {index:1,text:'Dinner ideas'},{index:2,text:'MUSHROOM SWISS PATTY MELT'},
+      {index:3,text:'MUSHROOM SWISS PATTY MELT\nIngredients\n1 lb ground beef\n4 slices Swiss cheese\nSalt to taste\nInstructions\nSeason ground beef and shape into patties.\nCook the patties until browned.\nServe hot.'},
+      {index:4,text:'Cheesy Beef & Rotini Bake'},{index:5,text:'Cheesy Beef & Rotini Bake\nIngredients\n1 lb ground beef\n12 oz rotini pasta\nSalt & black pepper to taste\nInstructions\nCook rotini until al dente.\nTop with mozzarella and bake for 15-20 minutes.'},
+      {index:6,text:'Bacon Fried Potatoes & Onions'},{index:7,text:'Bacon Fried Potatoes & Onions\nIngredients\n6 slices bacon, chopped\n2 tbsp olive oil\nSalt to taste\nInstructions\nCook bacon until crispy.\nAdd potatoes and cook until golden.'},
+    ]};
+  },photoSlidesHtml);
+  const callsBeforeDirect = await page.evaluate(()=>window.mockNativeCalls.filter(value=>value.method==='readPublicPost').length);
+  await page.getByLabel('Recipe link',{exact:true}).fill('https://www.tiktok.com/t/ZT5p3AYDj/');
+  await page.getByRole('button',{name:'Import recipe',exact:true}).click();
+  await page.getByText('Recipe 1 of 3',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Recipe name').inputValue(),'MUSHROOM SWISS PATTY MELT');
+  assert.match(await page.getByLabel('Ingredients (one per line)').inputValue(),/1 lb ground beef/);
+  assert.equal((await page.getByLabel('Ingredients (one per line)').inputValue()).split('\n').length,3);
+  assert.equal((await page.getByLabel('Instructions (one step per line)').inputValue()).split('\n').length,3);
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(value=>value.method==='readPublicPost').length),callsBeforeDirect);
+  const directCall = await page.evaluate(()=>window.mockNativeCalls.find(value=>value.method==='readPostImages'));
+  assert.equal(directCall.options.urls.length,7);
+  assert.match(directCall.options.urls[0],/^https:\/\/p19-common-sign\.tiktokcdn-us\.com\//);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{
+    window.mockPostImagesResult={totalSlides:7,slidesComplete:false,slides:[{index:1,text:'Dinner ideas'}]};
+    window.mockPostResult={text:'Cheesy Beef & Rotini Bake\nIngredients\n1 lb ground beef\nInstructions\nCook the beef.',method:'caption',cancelled:false};
+  });
+  await page.getByLabel('Recipe link',{exact:true}).fill('https://www.tiktok.com/t/ZT5p3AYDj/');
+  await page.getByRole('button',{name:'Import recipe',exact:true}).click();
+  await page.getByRole('heading',{name:'Review your recipe',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Recipe name').inputValue(),'Cheesy Beef & Rotini Bake');
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(value=>value.method==='readPublicPost').length),callsBeforeDirect+1);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{window.mockPostImagesResult={slides:[],totalSlides:0,slidesComplete:false};window.mockSource={html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};window.mockPostResult={text:'',method:'caption',cancelled:true};});
   await page.getByLabel('Recipe link',{exact:true}).fill('https://www.tiktok.com/t/ZTyxLe2d4/');
   await page.getByRole('button',{name:'Import recipe',exact:true}).click();
   await page.getByRole('heading',{name:'Review your recipe',exact:true}).waitFor();

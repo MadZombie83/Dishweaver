@@ -8,6 +8,12 @@ const action = new RegExp(String.raw`^(?:first[, ]+)?(?:${verbs})\b|^(?:start|be
 const methodVerb = new RegExp(String.raw`^(?:${verbs}|roll|rest|chill|cool|refrigerate|freeze|shape|divide|scoop|drop|press|brush|sprinkle|drizzle|arrange|microwave|grill|steam|knead|start|begin)\b`, "i");
 // Closing calls to action that share a line with the last instruction ("For the full recipe...").
 const promo = /^(?:for (?:the )?full|full (?:written )?recipe|recipe (?:is )?(?:on|in|below|at)|link in (?:bio|the)|check (?:out|my)|follow (?:me|for)|subscribe|save (?:this|it)|comment|tag (?:me|a)|share|google|search)\b/i;
+const stepWords = "instructions|directions|method|steps|preparation|procedure";
+const ingredientsHeading = /^(ingredients|you(?:'|\u2019)ll need|what you need)\s*:?$/i;
+const stepsHeading = new RegExp(String.raw`^(?:${stepWords})\s*:?$`, "i");
+const inlineSection = new RegExp(String.raw`\s*\b(ingredients|${stepWords})\s*:\s*`, "gi");
+const inlineNumberedSteps = new RegExp(String.raw`\s+\b(${stepWords})[ \t]+(?=\d{1,2}[.)]\s)`, "gi");
+const slideHeading = new RegExp(String.raw`^(?:ingredients|${stepWords})\b`, "i");
 
 function cookingSentences(text: string): string[] {
   const instruction = text.replace(/(?:^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/(?:^|\s)\d{1,2}[.)]\s+(?=[A-Z])/g, "\n").trim();
@@ -54,7 +60,7 @@ export function recipeTime(text: string, steps: string[]): string {
 
 export function slideRecipeTitle(text: string): string {
   const lines = text.replace(/\u0000/g, "").slice(0, 24000).split("\n").map(line => line.trim()).filter(Boolean);
-  const heading = lines.findIndex(line => /^(ingredients|directions|instructions|method)\b/i.test(line));
+  const heading = lines.findIndex(line => slideHeading.test(line));
   const before = heading < 0 ? lines : lines.slice(0, heading);
   const dish = /\b(casserole|pierogi|pasta|spaghetti|lasagn[ae]|soup|stew|curry|salad|sandwich|tacos?|pizza|bread|cake|cookies?|brownies?|pancakes?|waffles?|chicken|beef|pork|salmon|shrimp|rice|potatoes|tortilla|noodles|dip)\b/i;
   for (let index = 0; index < before.length; index++) {
@@ -111,18 +117,19 @@ export function extractCaption(text: string, metadata: Partial<Draft> = {}): Dra
   const clean = text.replace(/\r\n?/g, "\n").replace(/\u0000/g, "").trim().slice(0, 24000);
   const normalized = clean
     .replace(/[ \t]+[-*][ \t]+/g, (marker, offset: number, input: string) => marker.includes("-") && /\d$/.test(input.slice(0, offset).trimEnd()) && /^\d/.test(input.slice(offset + marker.length).trimStart()) ? marker : "\n")
-    .replace(/\s*\b(ingredients|instructions|directions|method|steps|preparation)\s*:\s*/gi, "\n$1\n")
-    .replace(/\s+\b(instructions|directions|method|steps|preparation)[ \t]+(?=\d{1,2}[.)]\s)/gi, "\n$1\n")
+    .replace(inlineSection, "\n$1\n")
+    .replace(inlineNumberedSteps, "\n$1\n")
     .replace(/(^|\n)(ingredients)[ \t]+(?=\d|[\u00bc\u00bd\u00be])/gi, "$1$2\n")
     .replace(/(?:^|\n)\d{1,2}:\d{2}:\d{2}[.,]\d{3}\s*-->[^\n]*/g, "\n")
     .replace(/^WEBVTT[^\n]*\n/i, "");
   const lines = normalized.split(/\n|[\u2022\u25cf]/).map(line => line.replace(/^\s*(?:[-*]\s+|\d+[.)]\s+)/, "").trim()).filter(Boolean);
   let section: "other" | "ingredients" | "steps" = "other";
+  let firstHeading = lines.length;
   const ingredients: string[] = [];
   const steps: string[] = [];
-  for (const line of lines) {
-    if (/^(ingredients|you(?:'|\u2019)ll need|what you need)\s*:?$/i.test(line)) { section = "ingredients"; continue; }
-    if (/^(instructions|directions|method|steps|preparation)\s*:?$/i.test(line)) { section = "steps"; continue; }
+  for (const [index, line] of lines.entries()) {
+    if (ingredientsHeading.test(line)) { section = "ingredients"; firstHeading = Math.min(firstHeading, index); continue; }
+    if (stepsHeading.test(line)) { section = "steps"; firstHeading = Math.min(firstHeading, index); continue; }
     if (/^(notes?|tips?|nutrition|follow|subscribe)\b/i.test(line)) { section = "other"; continue; }
     if (/^(serves?|servings?|total time|prep time|cook time)\s*:?\s*\d/i.test(line) || /^#/.test(line) || /^https?:/.test(line)) continue;
     if (section === "steps" || action.test(line)) {
@@ -137,7 +144,8 @@ export function extractCaption(text: string, metadata: Partial<Draft> = {}): Dra
       if (start >= 0) { section = "steps"; steps.push(...cookingSentences(line.slice(start).trim())); }
     }
   }
-  const titleLine = lines.find(line => !/^(ingredients|instructions|directions|method|serves?|servings?|total time|prep time|cook time|\d|#)/i.test(line) && !action.test(line) && !ingredients.includes(line));
+  // Only lines above the first section heading can name the dish; a step can start with any verb.
+  const titleLine = lines.slice(0, firstHeading).find(line => !/^(serves?|servings?|total time|prep time|cook time|\d|#)/i.test(line) && !action.test(line) && !ingredients.includes(line));
   const servings = clean.match(/(?:serves?|servings?)\s*:?\s*(\d+(?:\s*[-\u2013]\s*\d+)?)/i)?.[1] || "";
   const time = recipeTime(clean, steps);
   const warnings: string[] = [];

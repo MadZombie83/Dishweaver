@@ -7,7 +7,7 @@ import { coverFromPost } from "./cover-photo";
 import { draftFromImageText, draftsFromImages } from "./image-import";
 export { draftFromImageText, draftsFromImages };
 import { LocalCookbook, native } from "./local-store";
-import { publicTikTokCaption } from "./tiktok";
+import { publicTikTokCaption, publicTikTokSlides } from "./tiktok";
 import { analyzeIncompleteDraft } from "./on-device-ai";
 import { readSourceAudio, tikTokDownloadFromHtml, type ImportStage } from "./source-media";
 import { mediaRefusedWarning } from "./recipe-warnings";
@@ -55,6 +55,13 @@ export function draftFromHtml(html: string, url: string): Draft {
   if (source.platform === "TikTok" && /\/photo\//.test(source.url) && (!draft.ingredients.length || !draft.steps.length)) draft.warnings.push("This is a photo slideshow. The recipe may be printed inside the photos. Choose a saved recipe image or screenshot to read its text.");
   return draft;
 }
+/** The slide image addresses a TikTok photo post publishes in its page data. */
+export function tikTokSlidesFromHtml(html: string, url: string): string[] {
+  if (!html || html.length > 2000000 || typeof DOMParser !== "function") return [];
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const json = document.querySelector('script#__UNIVERSAL_DATA_FOR_REHYDRATION__[type="application/json"]')?.textContent;
+  try { return json ? publicTikTokSlides(JSON.parse(json), url) : []; } catch { return []; }
+}
 export async function createDraft(url: string, text: string, onStage?: (stage: ImportStage) => void): Promise<Draft[]> {
   const source = url.trim() ? parseRecipeUrl(url.trim()) : undefined;
   if (text.trim()) return [await analyzeIncompleteDraft(extractCaption(text, source ? { sourceUrl: source.url, platform: source.platform } : {}))];
@@ -63,6 +70,7 @@ export async function createDraft(url: string, text: string, onStage?: (stage: I
   onStage?.(source.site ? "page" : "opening");
   let drafts: Draft[];
   let download: { url: string; durationMs?: number } | null = null;
+  let photoSlides: string[] = [];
   try {
     const page = await LocalCookbook.fetchSource({ url: source.url });
     onStage?.(source.site ? "preparing" : "caption");
@@ -73,6 +81,7 @@ export async function createDraft(url: string, text: string, onStage?: (stage: I
     // Only the creator-offered download file is considered; a playback address is never used.
     // The resolved address matters: a short /t/ link carries no post id to cross-check against.
     if (source.platform === "TikTok") download = tikTokDownloadFromHtml(page.html, page.finalUrl || source.url);
+    if (source.platform === "TikTok" && drafts[0] && /\/photo\//.test(drafts[0].sourceUrl)) photoSlides = tikTokSlidesFromHtml(page.html, drafts[0].sourceUrl);
     // A reel keeps its method in the audio, not the caption. Its public embed page offers the
     // same file it plays, so the existing on-device speech and frame-text pass can read it.
     if (source.platform === "Facebook") {
@@ -89,14 +98,33 @@ export async function createDraft(url: string, text: string, onStage?: (stage: I
   if (!drafts.length) throw new Error("That page doesn't publish a recipe. If it links to recipes, open one and import that link.");
   const first = drafts[0];
   if (canReadPublicPost(first.sourceUrl) && (/\/photo\//.test(first.sourceUrl) || !first.ingredients.length || !first.steps.length)) {
-    try {
-      onStage?.("slides");
-      const result = await readPublicPost(first.sourceUrl, true, first.sourceText);
-      const complete = !!(first.ingredients.length && first.steps.length);
-      if (result?.length && (!complete || result.some(value => value.ingredients.length && value.steps.length)) && result.some(value => value.ingredients.length || value.steps.length || value.title !== "Untitled recipe")) {
-        drafts = result;
-      }
-    } catch { first.warnings = [...(first.warnings || []), "Automatic post reading was unavailable. Try a saved recipe image or caption."]; }
+    const photo = /\/photo\//.test(first.sourceUrl);
+    const complete = !!(first.ingredients.length && first.steps.length);
+    const usable = (value: Draft[] | null, recipeOnly = false): value is Draft[] => !!value?.length
+      && value.some(draft => draft.ingredients.length || draft.steps.length || (!recipeOnly && draft.title !== "Untitled recipe"))
+      && (!complete || value.some(draft => draft.ingredients.length && draft.steps.length));
+    let result: Draft[] | null = null;
+    // A photo post's slides are public images in the page data. Reading them on the phone
+    // works even when TikTok's embedded player shows its app card instead of the post.
+    if (photo && photoSlides.length) {
+      try {
+        onStage?.("slides");
+        const images = await LocalCookbook.readPostImages({ urls: photoSlides });
+        const slides = Array.isArray(images?.slides) ? images.slides : [];
+        if (slides.length) {
+          const direct = draftsFromPublicPostResult({ sourceUrl: first.sourceUrl, method: "caption", text: first.sourceText, slides, slidesComplete: images.slidesComplete });
+          // Skip the player only when slide OCR found recipe text; a title or caption alone can miss the cards.
+          if (usable(direct, true)) result = direct;
+        }
+      } catch { /* The public player below is the fallback. */ }
+    }
+    if (!usable(result)) {
+      try {
+        onStage?.("slides");
+        result = await readPublicPost(first.sourceUrl, true, first.sourceText);
+      } catch { first.warnings = [...(first.warnings || []), "Automatic post reading was unavailable. Try a saved recipe image or caption."]; }
+    }
+    if (usable(result)) drafts = result;
   }
   // Audio is the last evidence source, used only when the caption and slides still lack a recipe.
   if (download && drafts.length === 1 && (!drafts[0].ingredients.length || !drafts[0].steps.length)) {

@@ -38,6 +38,7 @@ interface NativeCookbook {
   shareText(options: { text: string; title?: string }): Promise<void>;
   setAwake(options: { on: boolean }): Promise<void>;
   readPublicPost(options: { sourceUrl: string; automatic?: boolean; caption?: string }): Promise<PostRead>;
+  readPostImages(options: { urls: string[] }): Promise<{ slides?: PostRead["slides"]; slidesComplete?: boolean }>;
   readSharedText(): Promise<{ text: string }>;
   aiStatus(): Promise<PhoneAiStatus>;
   downloadAi(): Promise<PhoneAiStatus>;

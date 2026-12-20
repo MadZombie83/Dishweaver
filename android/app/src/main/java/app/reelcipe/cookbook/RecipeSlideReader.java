@@ -16,7 +16,7 @@ final class RecipeSlideReader {
             this.text = text.trim(); this.left = left; this.top = top; this.right = right; this.bottom = bottom; this.font = font;
         }
     }
-    private static final Pattern COOKING = Pattern.compile("\\b(mix|combine|stir|spread|top|pour|bake|cook|heat|place|add|whisk|fry|serve|cover|sprinkle|layer|preheat|brown|drain|simmer|melt|roast)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COOKING = Pattern.compile("\\b(mix|combine|stir|spread|top|pour|bake|cook|heat|place|add|whisk|fry|serve|cover|sprinkle|layer|preheat|brown|drain|simmer|melt|roast|boil|saute|saut\u00e9|chop|dice|slice|toss|blend|season|warm|let|marinate|fold|garnish|transfer|reserve|spray|dot|allow|air fry|roll|rest|chill|cool|refrigerate|freeze|shape|divide|scoop|drop|press|brush|drizzle|arrange|microwave|grill|steam|knead)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT = Pattern.compile("^[^a-z0-9]*(?:[0-9\\u00bc\\u00bd\\u00be\\u2153\\u2154\\u215b]|extra\\b|salt\\b|pepper\\b)", Pattern.CASE_INSENSITIVE);
     static String read(Text recognized) {
         ArrayList<Part> parts = new ArrayList<>(), lines = new ArrayList<>();
@@ -50,6 +50,7 @@ final class RecipeSlideReader {
         if (word.equals("ingredients") && !value.matches("^(?:in|ln|vin|ning).*")) return false;
         if (word.equals("instructions") && !value.contains("nst") && !value.contains("nsb")) return false;
         if ((word.equals("directions") || word.equals("method")) && !value.equals(word)) return false;
+        if (word.equals("procedure") && !value.startsWith("proc")) return false;
         int[] row = new int[word.length() + 1]; for (int j = 0; j < row.length; j++) row[j] = j;
         for (int i = 1; i <= value.length(); i++) {
             int previous = row[0]; row[0] = i;
@@ -62,14 +63,14 @@ final class RecipeSlideReader {
         parts.sort(Comparator.comparingInt((Part part) -> part.top).thenComparingInt(part -> part.left));
         ArrayList<Part> orderedLines = new ArrayList<>(lineParts); orderedLines.sort(Comparator.comparingInt(part -> part.top));
         Part ingredients = orderedLines.stream().filter(part -> heading(part.text, "ingredients")).reduce((first, last) -> last).orElse(null);
-        Part instructions = orderedLines.stream().filter(part -> heading(part.text, "instructions") || heading(part.text, "directions") || heading(part.text, "method")).findFirst().orElse(null);
+        Part instructions = orderedLines.stream().filter(part -> heading(part.text, "instructions") || heading(part.text, "directions") || heading(part.text, "method") || heading(part.text, "procedure")).findFirst().orElse(null);
         if (ingredients == null || instructions == null || ingredients.top >= instructions.top) {
             StringBuilder text = new StringBuilder(); for (Part part : parts) append(text, part.text); return text.toString();
         }
         ArrayList<Part> title = new ArrayList<>(), amounts = new ArrayList<>(), steps = new ArrayList<>();
         for (Part part : orderedLines) if (part.top < ingredients.top) title.add(part);
-        for (Part part : parts) if (part.top > instructions.bottom) steps.add(part);
-        for (Part part : lineParts) if (part.top > ingredients.bottom && part.top < instructions.top) amounts.add(part);
+        for (Part part : parts) if (part.top > instructions.bottom && inColumn(part, instructions)) steps.add(part);
+        for (Part part : lineParts) if (part.top > ingredients.bottom && part.top < instructions.top && inColumn(part, ingredients)) amounts.add(part);
         int largestFont = title.stream().mapToInt(part -> part.font).max().orElse(0);
         Part mainTitle = title.stream().max(Comparator.comparingInt(part -> part.font)).orElse(null);
         title.removeIf(part -> part.font < largestFont * .45 || (mainTitle != null && Math.min(part.right, mainTitle.right) - Math.max(part.left, mainTitle.left) < Math.min(part.right - part.left, mainTitle.right - mainTitle.left) * .3));
@@ -82,6 +83,10 @@ final class RecipeSlideReader {
         List<Part> paragraphs = paragraphs(steps); paragraphs.sort(Comparator.comparingInt((Part part) -> part.left).thenComparingInt(part -> part.top));
         for (Part part : paragraphs) if (COOKING.matcher(part.text).find()) append(text, part.text.replace('\n', ' '));
         return text.toString();
+    }
+    /** Sidebar notes left of the recipe column are not ingredients or steps. */
+    private static boolean inColumn(Part part, Part heading) {
+        return part.right > heading.left - Math.max(20, heading.font * 2);
     }
     private static List<Part> labels(List<Part> parts) {
         ArrayList<Part> anchors = new ArrayList<>();
