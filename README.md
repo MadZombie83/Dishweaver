@@ -9,7 +9,7 @@ Family Command Center.
 
 ## Install
 
-Download the [0.2.13 public preview APK](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.13-preview). This is a testing release; back up your recipes before updating the app.
+Download the [0.2.14 public preview APK](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). This is a testing release; back up your recipes before updating the app.
 
 Dishweaver is an update to the existing Android app (package `app.reelcipe.cookbook`). Install it over the old version with `adb install -r`. Do not uninstall the app or clear its data, or your saved recipes will be lost.
 
@@ -29,14 +29,15 @@ Dishweaver-owned code is **source-available proprietary software**, not open sou
 
 ## Current preview
 
-Current public preview: **0.2.13-preview**, with the Android APK on the release page. See [release notes](docs/RELEASE-0.2.13-preview.md). This is not a Google Play release.
+Current public preview: **0.2.14-preview**, with the Android APK on the release page. See [release notes](docs/RELEASE-0.2.14-preview.md). This is not a Google Play release.
 
 Changes in this preview:
 
-- Importing a TikTok video whose file TikTok refuses and whose caption has no recipe now tells you to take screenshots of the recipe and choose them for printed text.
-- The post reader now closes at once when TikTok shows its "Watch now" app card, instead of waiting.
+- TikTok photo posts now read their printed recipe cards from the post's public slide images on the phone with on-device OCR, without depending on TikTok's embedded player. If the slides hold no recipe text, the existing player reader is still tried.
+- "Procedure" is accepted as a steps heading alongside Instructions, Directions, Method, Steps and Preparation.
+- Title-only slides no longer become recipe drafts, including a cover whose wrapped last word is a cooking verb.
 
-The APK is signed with the existing debug key so it can update an installed copy. The database format, preferences and Family Command Center sync are unchanged. Your 9 saved recipes and the database stayed byte-identical after the 0.2.13 update.
+The APK is signed with the existing debug key so it can update an installed copy. The database format, preferences and Family Command Center sync are unchanged. On the owner's phone, the update kept the cookbook database unchanged.
 
 ## Questions and bug reports
 
@@ -44,7 +45,7 @@ Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for re
 
 ## Developers and testers
 
-The current source is **0.2.13** (versionCode 58). The matching APK is published on the release page.
+The current source is **0.2.14** (versionCode 59). The matching APK is published on the release page.
 
 Requirements: Node.js, npm, JDK 21 and the Android SDK. Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools.
 

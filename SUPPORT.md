@@ -4,7 +4,7 @@ Dishweaver is free to use and is currently a public preview. Support is provided
 
 ## Get started
 
-1. Download the APK from the [0.2.13 preview](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.13-preview). Most people do not need to build source code.
+1. Download the APK from the [0.2.14 preview](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). Most people do not need to build source code.
 2. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
 3. Back up your recipes before updating. The app stores them in a local database on the phone.
 4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.
