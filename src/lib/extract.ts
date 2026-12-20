@@ -92,15 +92,19 @@ export function draftsFromSlides(caption: string, slides: SlideText[], metadata:
     .sort((a, b) => a.index - b.index).map(slide => ({ ...slide, text: slide.text.slice(0, 12000) }));
   const fromCaption = extractCaption(caption, metadata);
   const captionComplete = !!(fromCaption.ingredients.length && fromCaption.steps.length);
-  const candidates = ordered.map(slide => {
+  // A title-only cover needs real recipe evidence: ingredients, or at least two implicit
+  // steps / a steps heading. One wrapped title line such as "Bake until golden." is not a card.
+  const hasStepsHeading = (text: string) => text.split("\n").some(line => stepsHeading.test(line.trim()));
+  const candidates = ordered.flatMap(slide => {
     const draft = extractCaption(slide.text, metadata);
+    if (!draft.ingredients.length && draft.steps.length <= (hasStepsHeading(slide.text) ? 0 : 1)) return [];
     const title = slideRecipeTitle(slide.text);
     if (title) draft.title = title;
     draft.sourceText = `${caption.trim() ? `Caption\n${caption.trim()}\n\n` : ""}Slide ${slide.index}\n${slide.text}`.slice(0, 24000);
     draft.method = "on-device slideshow text recognition";
     draft.warnings = [...(draft.warnings || []), `Read from slide ${slide.index}. Titles and amounts can be missing or misread. Check the original card before saving; audio is not transcribed.`];
-    return draft;
-  }).filter(draft => draft.ingredients.length || draft.steps.length);
+    return [draft];
+  });
   // A title-only cover is not a recipe. Do not combine ingredient lists from different cards.
   const drafts = ordered.length <= 1 || !candidates.length
     ? [draftFromPostParts(caption, ordered[0]?.text || "", metadata)]
@@ -132,7 +136,8 @@ export function extractCaption(text: string, metadata: Partial<Draft> = {}): Dra
     if (stepsHeading.test(line)) { section = "steps"; firstHeading = Math.min(firstHeading, index); continue; }
     if (/^(notes?|tips?|nutrition|follow|subscribe)\b/i.test(line)) { section = "other"; continue; }
     if (/^(serves?|servings?|total time|prep time|cook time)\s*:?\s*\d/i.test(line) || /^#/.test(line) || /^https?:/.test(line)) continue;
-    if (section === "steps" || action.test(line)) {
+    // A bare verb (like a wrapped "Bake" at the end of a title) is not an instruction.
+    if (section === "steps" || (action.test(line) && /\s/.test(line))) {
       section = "steps";
       steps.push(...cookingSentences(line));
     }

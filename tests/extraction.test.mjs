@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 
 const examples = JSON.parse(readFileSync(new URL('./fixtures/tiktok-examples.json',import.meta.url),'utf8'));
 const slideshowOcr = JSON.parse(readFileSync(new URL('./fixtures/tiktok-slideshow-ocr.json',import.meta.url),'utf8'));
+const photoOcr = JSON.parse(readFileSync(new URL('./fixtures/tiktok-photo-ocr.json',import.meta.url),'utf8'));
 
 test('preserves explicit amounts, instructions, servings and time', () => {
   const value = extractCaption('Garlic pasta\nServes 2\nTotal time: 15 minutes\nIngredients\n200 g pasta\nSalt, to taste\nInstructions\n1. Boil the pasta.\n2. Drain and season.');
@@ -275,6 +276,26 @@ test('single photo captions still combine with their title and retain explicit c
   assert.equal(drafts.length,1); assert.equal(drafts[0].title,'Crockpot Pierogi Casserole'); assert.equal(drafts[0].ingredients.length,11);
   assert.equal(drafts[0].time,'LOW: 4\u20135 hours or HIGH: 2\u20133 hours');
 });
+test('captured phone OCR of the reported photo post produces exactly three recipe drafts', () => {
+  // Actual ML Kit slide output from the connected phone; this is not an accuracy certification.
+  const metadata={sourceUrl:'https://www.tiktok.com/@macro_cravings/photo/7678427812369304862',platform:'TikTok',creator:'macro_cravings'};
+  assert.equal(photoOcr.slidesComplete,true);
+  const cover = extractCaption(photoOcr.slides[3].text);
+  assert.deepEqual(cover.ingredients, []); assert.deepEqual(cover.steps, []);
+  const drafts=draftsFromSlides(photoOcr.text,photoOcr.slides,metadata,true);
+  assert.deepEqual(drafts.map(draft=>draft.title),['MUSHROOM SWISS PATTY MELT','Cheesy Beef & Rotini Bake','Bacon Fried Potatoes & Onions']);
+  assert.deepEqual(drafts.map(draft=>draft.sourceText.match(/^Slide (\d+)/m)?.[1]),['3','5','7']);
+  for(const draft of drafts) {
+    assert.ok(draft.ingredients.length>0); assert.ok(draft.steps.length>0);
+    assert.equal(recipeSchema.safeParse(draft).success,true);
+    assert.equal(draft.creator,'macro_cravings'); assert.equal(draft.sourceUrl,metadata.sourceUrl);
+  }
+  // A cover line that starts with a cooking phrase also needs real recipe evidence.
+  assert.deepEqual(extractCaption('Cheesy Beef & Rotini\nBake until golden.').steps, ['Bake until golden.']);
+  const mixed=draftsFromSlides(photoOcr.text,[photoOcr.slides[2],{index:4,text:'Cheesy Beef & Rotini\nBake until golden.'},photoOcr.slides[4]],metadata,true);
+  assert.deepEqual(mixed.map(draft=>draft.title),['MUSHROOM SWISS PATTY MELT','Cheesy Beef & Rotini Bake']);
+});
+
 test('captured Android public-player OCR produces five separate drafts, not a cover recipe', () => {
   // Actual emulator output, including recognition errors; this is not an accuracy certification.
   const metadata={sourceUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439',platform:'TikTok',creator:'cozy_coup'};
