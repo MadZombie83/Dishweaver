@@ -6,6 +6,18 @@ export const maxCoverLength = 160000;
 export function readCover(value: unknown): string {
   return typeof value === "string" && value.length <= maxCoverLength && coverPhoto.test(value) ? value : "";
 }
+export const maxCoverChoices = 3;
+/** Up to three distinct valid covers, such as the sampled frames offered for a saved video. */
+export function readCoverChoices(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const covers: string[] = [];
+  for (const item of value) {
+    const cover = readCover(item);
+    if (cover && !covers.includes(cover)) covers.push(cover);
+    if (covers.length >= maxCoverChoices) break;
+  }
+  return covers;
+}
 
 // Keep the established ID contract (including older imported UUID-shaped IDs) across Zod versions.
 export const recipeIdSchema = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
@@ -35,8 +47,8 @@ export const recipeSchema = z.object({
   extractionWarnings: z.array(z.string().max(2000)).min(1).max(12).optional(),
 });
 export type Recipe = z.infer<typeof recipeSchema>;
-// audioPermission/audioUrl/audioDurationMs are transient review state; recipeSchema strips them before saving.
-export type Draft = Recipe & { warnings?: string[]; method?: string; audioPermission?: boolean; audioUrl?: string; audioDurationMs?: number; aiAttemptedFor?: string };
+// warnings, cover choices and audio state are transient review state; recipeSchema strips them before saving.
+export type Draft = Recipe & { warnings?: string[]; method?: string; coverChoices?: string[]; coverIndex?: number; audioPermission?: boolean; audioUrl?: string; audioDurationMs?: number; aiAttemptedFor?: string };
 export type SlideText = { index: number; text: string };
 export type PostRead = { text: string; slideText?: string; slides?: SlideText[]; totalSlides?: number; slidesComplete?: boolean; method: "caption" | "image"; sourceUrl: string; cancelled?: boolean };
 export const sampleCaption = `Lemon & garlic pasta\nServes 2\nTotal time: 15 minutes\n\nIngredients\n200 g spaghetti\n2 tbsp olive oil\n3 garlic cloves, sliced\n1 lemon, zest and juice\n40 g parmesan, grated\nSalt and black pepper, to taste\n\nInstructions\n1. Cook spaghetti in salted water until al dente. Reserve a cup of pasta water.\n2. Warm the olive oil in a pan. Add garlic and cook gently for 1 minute.\n3. Add drained pasta, lemon zest, and lemon juice. Toss with a splash of pasta water.\n4. Stir in parmesan. Season with salt and pepper and serve.`;

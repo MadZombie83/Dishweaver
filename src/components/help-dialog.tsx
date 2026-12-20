@@ -36,7 +36,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>A post with no written recipe can be read from its own audio or its printed text, when the source offers that.</li>
             <li>Already have the words? Use <strong>Add recipe</strong> for a caption or transcript.</li>
             <li>Have a photo? Use <strong>Read recipe image</strong> for up to six photos or screenshots.</li>
-            <li>Have a video? Use <strong>Read video text</strong> for up to five minutes of on-screen text.</li>
+            <li>Have a video? Use <strong>Read video text</strong> for up to five minutes of on-screen text. After the scan, choose a recipe photo from three frames.</li>
             <li>A page that lists several recipes opens a chooser; pick the one you want.</li>
           </ul>
         </section>

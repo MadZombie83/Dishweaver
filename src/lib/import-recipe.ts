@@ -2,7 +2,7 @@ import { extractCaption, findStructuredRecipe, structuredSteps, draftFromPostPar
 import { facebookDownloadFromHtml, facebookPostCaption } from "./facebook";
 import { parseRecipeUrl, parseVideoUrl, safeImageUrl } from "./platforms";
 import { pageDrafts } from "./website";
-import { type Draft, type PostRead } from "./recipe";
+import { readCoverChoices, type Draft, type PostRead } from "./recipe";
 import { coverFromPost } from "./cover-photo";
 import { draftFromImageText, draftsFromImages } from "./image-import";
 export { draftFromImageText, draftsFromImages };
@@ -149,11 +149,13 @@ export async function scanVideo(url: string): Promise<Draft | null> {
   if (url.trim()) parseRecipeUrl(url.trim());
   const result = await LocalCookbook.scanVideo();
   if (result.cancelled) return null;
-  return analyzeIncompleteDraft(draftFromVideoText(result.text, url));
+  return analyzeIncompleteDraft(draftFromVideoText(result.text, url, result.covers || []));
 }
-export function draftFromVideoText(text: string, url = ""): Draft {
+export function draftFromVideoText(text: string, url = "", covers: readonly unknown[] = []): Draft {
   const source = url.trim() ? parseRecipeUrl(url.trim()) : undefined;
   const draft = extractCaption(text, source ? { sourceUrl: source.url, platform: source.platform } : {});
+  const coverChoices = readCoverChoices(covers);
+  if (coverChoices.length) { draft.coverChoices = coverChoices; draft.coverIndex = 0; draft.image = coverChoices[0]; }
   draft.method = "on-device video text recognition";
   draft.warnings = [...(draft.warnings || []), "Only sampled on-screen text was read. Speech and briefly shown details may be missing. Correct recognition errors before cooking."];
   return draft;

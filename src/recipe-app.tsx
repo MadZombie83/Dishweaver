@@ -242,7 +242,7 @@ export default function RecipeApp() {
             if (typeof event.data.sourceUrl !== "string" || !["caption", "image"].includes(event.data.method)) throw new Error("Invalid restored post");
             reviewBatch(draftsFromPublicPostResult(event.data));
           } else if (event.methodName === "scanImages") reviewBatch(draftsFromImages(Array.isArray(event.data.texts) ? event.data.texts : [], Array.isArray(event.data.covers) ? event.data.covers : []));
-          else reviewBatch([draftFromVideoText(event.data.text)]);
+          else reviewBatch([draftFromVideoText(event.data.text, "", Array.isArray(event.data.covers) ? event.data.covers : [])]);
         } catch { toast.error("The source link couldn't be restored. Choose the image or video again."); }
       } else if (!event.success) toast.error("The scan was interrupted. Please choose the image or video again.");
     }).then(keep).catch(() => {});
@@ -473,8 +473,9 @@ export default function RecipeApp() {
   const scaledIngredients = selected ? scaleIngredients(selected.ingredients, scale) : [];
   const openShopping = shopping.filter(item => !item.done).length;
   const reviewWarnings = recipeWarnings([...(draft.warnings || []), ...(draft.extractionWarnings || [])], ingredients.split("\n"), steps.split("\n"));
+  const selectedCoverIndex = draft.coverChoices?.length ? Math.min(Math.max(draft.coverIndex ?? 0, 0), draft.coverChoices.length - 1) : 0;
   const dialogTitle = mode === "pick" ? "Several recipes on this page" : mode === "image" ? "Read recipe image" : mode === "video" ? "Read on-screen recipe text" : mode === "text" ? "Add caption or transcript" : draft.id ? "Edit recipe" : "Review your recipe";
-  const dialogDescription = mode === "pick" ? `This page lists ${pickDrafts.length} recipes. Choose the one to import.` : mode === "image" ? "One or more saved recipe photos or screenshots, up to six, under 10 MB each." : mode === "video" ? "Saved video, up to 5 minutes. On-screen text only; audio is not transcribed." : mode === "text" ? "Recipe text from the creator's caption or a video transcript." : "Check ingredients, quantities, and instructions before saving.";
+  const dialogDescription = mode === "pick" ? `This page lists ${pickDrafts.length} recipes. Choose the one to import.` : mode === "image" ? "One or more saved recipe photos or screenshots, up to six, under 10 MB each." : mode === "video" ? "Saved video, up to 5 minutes. On-screen text only; audio is not transcribed. After the scan, choose a recipe photo from three frames." : mode === "text" ? "Recipe text from the creator's caption or a video transcript." : "Check ingredients, quantities, and instructions before saving.";
 
   return <TooltipProvider><Toaster position="bottom-right" richColors />
     <header className="topbar"><a className="brand" href="/" aria-label="Dishweaver home"><img src="/brand/dishweaver-logo.png" alt="Dishweaver — Find it anywhere. Cook it at home." width="1271" height="410" /></a>
@@ -520,6 +521,11 @@ export default function RecipeApp() {
         {error && <p className="error-message" role="alert">{error}</p>}
         <div className="modal-actions" style={{marginTop:20}}><button className="primary-button" disabled={importing} type="submit">{importing && <LoaderCircle size={17} className="loading-icon" />}Create recipe draft</button></div></form> : <form key="review" onSubmit={saveRecipe}>
         {batchCount > 1 && <div className="batch-progress" role="status"><span>Recipe {batchIndex} of {batchCount}</span><button className="text-button" type="button" disabled={importing} onClick={nextDraft}>Skip recipe</button></div>}
+        {draft.coverChoices && draft.coverChoices.length > 0 && <div className="cover-picker" role="group" aria-labelledby="cover-picker-label">
+          <span className="form-label" id="cover-picker-label">Recipe photo</span>
+          <p className="cover-picker-help">Frames with less text come first. Pick a food shot without a text card or title screen.</p>
+          <div className="cover-choice-grid">{draft.coverChoices.map((cover, index) => <button key={index} className={selectedCoverIndex === index ? "cover-choice active" : "cover-choice"} type="button" aria-pressed={selectedCoverIndex === index} aria-label={`Use video frame ${index + 1}`} disabled={importing} onClick={() => setDraft({ ...draft, image: cover, coverIndex: index })}><img src={cover} alt="" /><span>Frame {index + 1}</span>{selectedCoverIndex === index && <span className="cover-choice-check" aria-hidden="true"><Check size={14} /></span>}</button>)}</div>
+        </div>}
         {reviewWarnings.length ? <div className="review-notice" role="status">{reviewWarnings.join(" ")}</div> : <div className="review-notice success-notice">Extracted from recipe text. Please check the creator&apos;s original before cooking.</div>}
         {duplicate && <div className="review-notice" role="status">{duplicate.reason === "content" ? <>Looks like the same dish as &ldquo;{duplicate.recipe.title}&rdquo;, saved from {duplicate.recipe.platform === "Text" ? "typed recipe text" : duplicate.recipe.platform}. </> : <>Already saved as &ldquo;{duplicate.recipe.title}&rdquo;. </>}{saveCopy ? "Saving adds a second copy." : "Saving updates that recipe and keeps your favourite, rating, notes and cook history."}<div className="modal-actions" style={{marginTop:10}}><button className="text-button" type="button" onClick={() => setSaveCopy(!saveCopy)}>{saveCopy ? "Update the saved recipe" : "Save as a copy"}</button></div></div>}
         {draft.audioPermission && <div className="review-notice" role="status">Android audio access is needed by Google&apos;s speech engine to transcribe this post&apos;s audio on this phone. Dishweaver never records from your microphone, and the audio and transcript stay on the device.<div className="modal-actions" style={{marginTop:12}}><button className="secondary-button" type="button" disabled={importing} onClick={() => void allowAudio()}>{importing && <LoaderCircle size={16} className="loading-icon" />}Allow audio access</button></div></div>}

@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
@@ -381,6 +382,73 @@ public class LocalCookbookPlugin extends Plugin {
             finally { if (recognizer != null) recognizer.close(); scanning.set(false); }
         });
     }
+    /** Decodes one sampled frame, scaled down where the Android version allows it. */
+    private static Bitmap videoFrame(MediaMetadataRetriever retriever, long timeUs) {
+        return Build.VERSION.SDK_INT >= 27
+            ? retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280)
+            : retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST);
+    }
+    /** Measures the share of the frame covered by recognized text blocks. */
+    private static double textCoverage(Text recognized, int width, int height) {
+        if (recognized == null || width <= 0 || height <= 0) return 0d;
+        long area = 0;
+        for (Text.TextBlock block : recognized.getTextBlocks()) {
+            Rect box = block.getBoundingBox();
+            if (box == null) continue;
+            int left = Math.max(0, box.left), top = Math.max(0, box.top);
+            int right = Math.min(width, box.right), bottom = Math.min(height, box.bottom);
+            if (right > left && bottom > top) area += (long) (right - left) * (bottom - top);
+        }
+        return Math.min(1d, (double) area / ((double) width * height));
+    }
+
+    /**
+     * Keeps up to three distinct, spread-out frames as small JPEG covers, with the least on-screen
+     * text first. Each candidate is read on the phone; the frames stay on the phone.
+     */
+    private static JSArray videoCoverChoices(MediaMetadataRetriever retriever, long durationMs, TextRecognizer recognizer) {
+        List<VideoCoverRanking.Candidate> candidates = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        try {
+            for (long timeMs : VideoCoverSamples.times(durationMs)) {
+                if (VideoCoverRanking.shouldStop(candidates, System.nanoTime() < deadline)) break;
+                Bitmap frame = null;
+                Task<Text> pending = null;
+                try {
+                    frame = videoFrame(retriever, timeMs * 1000L);
+                    if (frame == null) continue;
+                    String cover = CoverImage.dataUrl(frame);
+                    if (cover.isEmpty() || !seen.add(cover)) continue;
+                    int score = VideoCoverRanking.UNKNOWN_TEXT;
+                    long remaining = deadline - System.nanoTime();
+                    if (remaining > 0) {
+                        try {
+                            pending = recognizer.process(InputImage.fromBitmap(frame, 0));
+                            Text recognized = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(5)), TimeUnit.NANOSECONDS);
+                            score = VideoCoverRanking.textScore(recognized.getText(), textCoverage(recognized, frame.getWidth(), frame.getHeight()));
+                        } catch (OutOfMemoryError | Exception ignored) {
+                            // Keep this frame as a fallback; measured frames with less text rank first.
+                        }
+                    }
+                    candidates.add(new VideoCoverRanking.Candidate(cover, score, candidates.size()));
+                } catch (OutOfMemoryError | Exception ignored) {
+                    // A missing cover must not discard the recipe text already read.
+                } finally {
+                    if (frame != null) {
+                        if (pending == null || pending.isComplete()) frame.recycle();
+                        else {
+                            Bitmap owned = frame;
+                            pending.addOnCompleteListener(ignored -> owned.recycle());
+                        }
+                    }
+                }
+            }
+        } catch (IllegalArgumentException ignored) { }
+        JSArray covers = new JSArray();
+        for (String cover : VideoCoverRanking.select(candidates)) covers.put(cover);
+        return covers;
+    }
     @ActivityCallback private void videoResult(PluginCall call, ActivityResult result) {
         if (call == null) { scanning.set(false); return; }
         Uri uri = result.getData() == null ? null : result.getData().getData();
@@ -398,7 +466,7 @@ public class LocalCookbookPlugin extends Plugin {
                     long remaining = deadline - System.nanoTime();
                     if (remaining <= 0) throw new IllegalStateException("Scan timed out");
                     long time = (long) (duration * 1000L * (i + 0.5) / 12);
-                    Bitmap frame = Build.VERSION.SDK_INT >= 27 ? retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280) : retriever.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST);
+                    Bitmap frame = videoFrame(retriever, time);
                     if (frame == null) continue;
                     Task<Text> pending = null;
                     try {
@@ -415,7 +483,9 @@ public class LocalCookbookPlugin extends Plugin {
                         else pending.addOnCompleteListener(ignored -> frame.recycle());
                     }
                 }
-                JSObject data = new JSObject(); data.put("text", String.join("\n", lines)); call.resolve(data);
+                JSObject data = new JSObject(); data.put("text", String.join("\n", lines));
+                data.put("covers", videoCoverChoices(retriever, duration, recognizer));
+                call.resolve(data);
             } catch (OutOfMemoryError e) { call.reject("This video needs more memory than is available. Try a smaller video or paste the caption."); }
             catch (Exception e) { call.reject("The video's on-screen text couldn't be read. Try a saved MP4, or paste the caption."); }
             finally { if (recognizer != null) recognizer.close(); try { if (retriever != null) retriever.release(); } catch (Exception ignored) {} scanning.set(false); }

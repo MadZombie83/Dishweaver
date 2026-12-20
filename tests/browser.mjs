@@ -239,7 +239,7 @@ try {
     window.mockSource = {html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};
     window.Capacitor = {
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]}
       ],
       nativeCallback:(plugin,method,options,callback)=>{
@@ -281,6 +281,11 @@ try {
           if (window.mockScanFailure) throw new Error(window.mockScanFailure);
           if (window.mockScanResult.cancelled) return {cancelled:true};
           return {texts:[window.mockScanResult.text],covers:['']};
+        }
+        if (method === 'scanVideo') {
+          if (window.mockScanFailure) throw new Error(window.mockScanFailure);
+          if (window.mockVideoResult?.cancelled) return {cancelled:true};
+          return {text:window.mockVideoResult?.text || '',covers:window.mockVideoResult?.covers || []};
         }
         return {};
       }
@@ -399,9 +404,51 @@ try {
   await page.getByRole('alert').getByText(/The image couldn't be read/).waitFor();
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
+  await page.keyboard.press('Escape');
+  // Saved videos keep three sampled frames so the cook can avoid text cards and title screens.
+  await page.evaluate(()=>{
+    window.mockScanFailure='';
+    const draw=(label,color)=>{
+      const canvas=document.createElement('canvas'); canvas.width=160; canvas.height=120;
+      const context=canvas.getContext('2d'); context.fillStyle=color; context.fillRect(0,0,160,120);
+      context.fillStyle='#fff'; context.font='bold 20px sans-serif'; context.fillText(label,14,66);
+      return canvas.toDataURL('image/jpeg',0.85);
+    };
+    window.mockVideoCovers=[draw('Frame 1','#8c4725'),draw('Frame 2','#3E5F4A'),draw('Frame 3','#B86A3C')];
+    window.mockVideoResult={text:'Skillet cornbread\nIngredients\n1 cup cornmeal\n1 cup flour\nInstructions\nBake for 25 minutes.',covers:window.mockVideoCovers};
+  });
+  await page.setViewportSize({width:412,height:915});
+  await page.getByRole('button',{name:'Read video text',exact:true}).click();
+  await page.getByLabel('Original post link (optional)',{exact:true}).fill('');
+  await page.getByRole('button',{name:'Choose video',exact:true}).click();
+  await page.getByRole('heading',{name:'Review your recipe',exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='scanVideo').length),1);
+  assert.equal(await page.getByRole('button',{name:/^Use video frame \d$/}).count(),3);
+  assert.equal(await page.locator('.cover-choice img').count(),3);
+  assert.equal(await page.getByRole('button',{name:'Use video frame 1',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('button',{name:'Use video frame 2',exact:true}).getAttribute('aria-pressed'),'false');
+  await page.getByRole('button',{name:'Use video frame 2',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Use video frame 2',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('button',{name:'Use video frame 1',exact:true}).getAttribute('aria-pressed'),'false');
+  const videoCovers=await page.evaluate(()=>window.mockVideoCovers);
+  assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
+  await page.getByRole('dialog').evaluate(dialog=>dialog.scrollTo({top:0}));
+  await page.screenshot({path:join(output,'android-native-mock-video-cover.png'),animations:'disabled'});
+  await page.getByRole('button',{name:'Save recipe',exact:true}).click();
+  await page.getByRole('dialog').getByRole('heading',{name:'Skillet cornbread',exact:true}).waitFor();
+  const savedVideo=await page.evaluate(()=>window.mockRecipes.at(-1));
+  assert.equal(savedVideo.image,videoCovers[1]);
+  assert.equal(savedVideo.coverChoices,undefined);
+  assert.equal(savedVideo.coverIndex,undefined);
+  assert.equal(await page.locator('.detail-photo').getAttribute('src'),videoCovers[1]);
+  await page.getByRole('button',{name:'Delete recipe',exact:true}).click();
+  await page.getByRole('alertdialog').getByRole('button',{name:'Delete recipe',exact:true}).click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  assert.equal(await page.locator('.recipe-card').count(),0);
+  const savesBeforeSlideshow=await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='save').length);
+  await page.setViewportSize({width:360,height:800});
   // Finish the image-picker scenario before launching a fresh share. Both pages
   // share device storage, so an open draft now correctly recovers in the new page.
-  await page.keyboard.press('Escape');
   await nativeContext.addInitScript(example=>{window.mockInitialShare=example;},pierogi);
   const sharedPage=await nativeContext.newPage();
   sharedPage.on('pageerror',error=>errors.push(error.message));
@@ -454,7 +501,7 @@ try {
   assert.equal(await page.getByRole('dialog').count(),0);
   assert.equal(await page.locator('.recipe-card').count(),2);
   assert.deepEqual(await page.locator('.recipe-card h3').allTextContents(),['Reviewed Ritz Cracker Casserole','Doritos Chicken Casserole']);
-  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='save').length),2);
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='save').length),savesBeforeSlideshow+2);
   await page.getByRole('button',{name:'Add recipe text',exact:true}).click();
   await page.getByLabel('Recipe text',{exact:true}).fill('Egg casserole\nIngredients\n1 egg\nInstructions\nCook for 2 minutes.');
   await page.getByRole('button',{name:'Create recipe draft',exact:true}).click();

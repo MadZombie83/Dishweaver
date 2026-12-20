@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readCover, recipeSchema, sampleCaption } from '../src/lib/recipe.ts';
+import { maxCoverChoices, readCover, readCoverChoices, recipeSchema, sampleCaption } from '../src/lib/recipe.ts';
 import { extractCaption } from '../src/lib/extract.ts';
 
 const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ==';
@@ -20,6 +20,17 @@ test('expiring post addresses and other content are never stored as a cover', ()
     null,
     42,
   ]) assert.equal(readCover(value), '', String(value));
+});
+
+test('saved video covers keep up to three distinct on-device JPEG frames', () => {
+  const other = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQEC';
+  const third = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQID';
+  const fourth = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQIE';
+  assert.equal(maxCoverChoices, 3);
+  assert.deepEqual(readCoverChoices([jpeg, 'https://example.test/frame.jpg', other, jpeg, third, other, fourth]), [jpeg, other, third]);
+  assert.deepEqual(readCoverChoices([jpeg, jpeg, jpeg]), [jpeg]);
+  assert.deepEqual(readCoverChoices('not an array'), []);
+  assert.deepEqual(readCoverChoices([null, 42, 'data:text/html;base64,PGI+']), []);
 });
 
 test('a recipe saves with its cover and refuses an unbounded one', () => {

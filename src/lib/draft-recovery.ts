@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { readCover, recipeSchema, recipeCollectionsWithinBounds } from "./recipe.ts";
+import { maxCoverChoices, maxCoverLength, readCover, readCoverChoices, recipeSchema, recipeCollectionsWithinBounds } from "./recipe.ts";
 import { parseRecipeUrl } from "./platforms.ts";
 
 export const draftRecoveryKey = "reelcipe-unfinished-recipe-v1";
@@ -13,6 +13,8 @@ const draftSchema = recipeSchema.extend({
   audioPermission: z.boolean().optional(),
   audioDurationMs: z.number().finite().nonnegative().max(86400000).optional(),
   aiAttemptedFor: z.string().max(80).optional(),
+  coverChoices: z.array(z.string().max(maxCoverLength)).max(maxCoverChoices).optional(),
+  coverIndex: z.number().int().min(0).max(maxCoverChoices - 1).optional(),
 });
 const recoverySchema = z.object({
   version: z.literal(1),
@@ -40,6 +42,14 @@ function safeDraft(value: unknown) {
   if (!value || typeof value !== "object") return value;
   const draft = { ...value as Record<string, unknown> };
   draft.image = readCover(draft.image);
+  const coverChoices = readCoverChoices(draft.coverChoices);
+  if (coverChoices.length) {
+    const rawIndex = draft.coverIndex;
+    const index = typeof rawIndex === "number" && Number.isInteger(rawIndex) ? Math.min(Math.max(rawIndex, 0), coverChoices.length - 1) : 0;
+    draft.coverChoices = coverChoices;
+    draft.coverIndex = index;
+    draft.image = coverChoices[index];
+  } else { delete draft.coverChoices; delete draft.coverIndex; }
   // Only canonical source addresses survive a restart. Signed media URLs expire.
   if (typeof draft.sourceUrl === "string" && draft.sourceUrl) {
     try { const source = parseRecipeUrl(draft.sourceUrl); draft.sourceUrl = source.url; draft.platform = source.platform; }

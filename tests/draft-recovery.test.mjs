@@ -37,6 +37,18 @@ test('signed media URLs are stripped while canonical sources and private covers 
   assert.equal(restored.draft.image,'data:image/jpeg;base64,YQ==');
   assert.equal(restored.resumeAudio,true);
 });
+test('video frame choices survive draft recovery without entering saved recipes', () => {
+  const storage=store(), input=session(), first='data:image/jpeg;base64,YQ==', second='data:image/jpeg;base64,Yg==';
+  input.draft={...draft,title:'Video soup',ingredients:['1 cup stock'],steps:['Simmer.'],image:first,coverChoices:[first,'https://example.test/frame.jpg',second],coverIndex:1};
+  assert.equal(saveDraftRecovery(input,storage),true);
+  const recovered=loadDraftRecovery(storage);
+  assert.deepEqual(recovered.draft.coverChoices,[first,second]);
+  assert.equal(recovered.draft.coverIndex,1);
+  assert.equal(recovered.draft.image,second);
+  const saved=recipeSchema.parse(recovered.draft);
+  assert.equal(saved.coverChoices,undefined);
+  assert.equal(saved.coverIndex,undefined);
+});
 test('a recovered batch keeps the remaining recipes, picker and update-or-copy choice', () => {
   const input=session();
   input.pendingDrafts=[{...draft,title:'Next recipe'}];
