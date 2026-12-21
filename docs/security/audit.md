@@ -144,7 +144,7 @@ Full details are in `findings-register.md` (central) and in each repository's
 | --- | --- | --- | --- | --- | --- | --- |
 | backseat-movies | 0 | 1 open (tar toolchain) | 2 open | 4 open (incl. 1 coverage gap), 1 fixed | 1 | **BLOCKED** (SEC-BSM-001; no approved risk assessment) |
 | Carribrary | 0 | 0 | 0 | 6 open (incl. 1 coverage gap) | 5 | PASS |
-| Dishweaver | 0 | 0 | 1 open (semver via Capacitor CLI) | 1 open (coverage gap) | 2 | PASS (medium does not block) |
+| Dishweaver | 0 | 1 fixed (plist via Capacitor CLI, SEC-DIS-005) | 1 fixed (semver via Capacitor CLI, SEC-DIS-001) | 1 open (coverage gap) | 2 | PASS |
 | Family-Command-Center | 0 | 0 | 1 open (CORS reflection) | 3 open | 6 | PASS |
 | Muzer | 0 | 0 | 0 | 0 | 1 | PASS (1 fixed) |
 
@@ -204,7 +204,38 @@ Notes:
 2. Push the five repositories (or open one pull request per repository).
 3. Run each `Security` workflow once, fix any start-command or setup issues
    (especially the Carribrary ZAP job), then mark the jobs as required checks.
+   Results of the first CI runs are in section 8.
 4. Run `bash scripts/security/install-hooks.sh` once in every local checkout.
 5. Triage the open medium/low findings, fix SEC-BSM-001 or record an approved
    risk assessment in `docs/security/risk-assessments/`, and get a cross-agent
    review for each security fix.
+
+## 8. CI verification (2026-12-21)
+
+The first GitHub Actions `Security` workflow runs on the five pull-request
+branches (`security/studio-baseline-v2`) found two categories of problems:
+
+- **ZAP baseline job (all five repositories):** the pinned ZAP container ran on
+  the default bridge network, so `127.0.0.1` inside the container could not
+  reach the loopback test server, and the container user could not write to the
+  `/zap/wrk` mount. `run-zap-baseline.sh` now uses `--network host`, makes the
+  report directory writable, treats ZAP exit code 2 (WARN-level only, no FAIL)
+  as a pass with the warnings kept in the uploaded reports, and maps other
+  failures to a tool error. `redact.mjs` can replace container-owned report
+  files through a temporary file.
+- **Dishweaver ZAP test server:** the Vite dev server's `server.fs.deny`
+  pattern `**/work/**` blocks the GitHub runner workspace path
+  `/home/runner/work/...` with HTTP 403. The job now runs `npm run build` and
+  scans the production preview (`vite preview`) on `127.0.0.1:5174`.
+- **Dishweaver OSV-Scanner:** the medium `semver@7.8.5` advisory (SEC-DIS-001)
+  and a new high `plist@3.1.1` advisory published during the run
+  (GHSA-rwwr-mcmf-whxp, SEC-DIS-005) were fixed with npm overrides to
+  `semver@7.8.6` and `plist@5.2.2`; the lockfile re-scan reports no issues.
+- **backseat-movies OSV-Scanner:** the job fails on the open high finding
+  SEC-BSM-001 (tar@7.5.24 in the dev-only electron-builder toolchain). This is
+  the release-gate blocker, not a pipeline error; it stays open until
+  electron-builder allows tar 8 or an approved risk assessment is recorded.
+- **Carribrary ZAP start command:** verified as written; the server listened on
+  `http://127.0.0.1:5081/` with the temporary data directory. No port change
+  was needed.
+
