@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "repository": "Dishweaver",
+  "version": "0.2.13-preview",
+  "generated": "2026-12-21",
+  "rules": {
+    "reports": "Redact credentials, tokens, personal data and household data from all reports and logs. Use synthetic data only.",
+    "statuses": [
+      "open",
+      "fixed",
+      "false-positive",
+      "accepted-risk"
+    ],
+    "gate": "Release gate blocks on verified unresolved critical/high findings unless an approved written risk assessment is stored in docs/security/risk-assessments/.",
+    "review": "Every security fix needs a cross-agent or second-person review before merge. False positives need evidence."
+  },
+  "findings": [
+    {
+      "id": "SEC-DIS-001",
+      "repository": "Dishweaver",
+      "version": "0.2.13-preview",
+      "title": "ReDoS in semver@7.8.5 via @capacitor/cli dev dependency (CVSS 6.2)",
+      "tool": "OSV-Scanner 2.8.0",
+      "rule": "GHSA-rfgr-cjwv-66j6",
+      "severity": "medium",
+      "location": "package-lock.json -> @capacitor/cli@8.5.2 -> semver@7.8.5 (devDependency)",
+      "status": "open",
+      "remediation": "Update @capacitor/cli when it resolves a patched semver, or add an npm override for semver with a patched version and run the build/tests.",
+      "verification": "Open. Verified with OSV-Scanner 2.8.0 and npm ls semver on 2026-12-21. Not a release blocker (medium).",
+      "risk_assessment": ""
+    },
+    {
+      "id": "SEC-DIS-002",
+      "repository": "Dishweaver",
+      "version": "0.2.13-preview",
+      "title": "Exported Android activities (launcher entries)",
+      "tool": "Semgrep CE 1.190.0",
+      "rule": "java.android.security.exported_activity.exported_activity",
+      "severity": "low",
+      "location": "android/app/src/main/AndroidManifest.xml:14; tools/speech-probe/app/src/main/AndroidManifest.xml:8; tools/speech-probe/app/src/permissionProbe/AndroidManifest.xml:8",
+      "status": "false-positive",
+      "remediation": "None; keep exported=true only on launcher activities.",
+      "verification": "No code change. Evidence: each flagged activity is the MAIN/LAUNCHER entry for its app or test probe; Android 12+ requires exported=true with an intent filter.",
+      "evidence": "Dishweaver AndroidManifest.xml line 14: MainActivity exported=true followed by the MAIN/LAUNCHER intent-filter; speech-probe manifests declare the same for the probe launcher.",
+      "risk_assessment": ""
+    },
+    {
+      "id": "SEC-DIS-003",
+      "repository": "Dishweaver",
+      "version": "0.2.13-preview",
+      "title": "RegExp built from page metadata in title cleanup",
+      "tool": "Semgrep CE 1.190.0",
+      "rule": "typescript.lang.security.audit.detect-non-literal-regexp",
+      "severity": "low",
+      "location": "src/lib/website.ts:116",
+      "status": "false-positive",
+      "remediation": "None; keep escaping metadata before building the RegExp.",
+      "verification": "No code change. Evidence: the site name is escaped with site.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\") before new RegExp is built, so metadata cannot inject regex syntax.",
+      "evidence": "src/lib/website.ts line 116: site.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\") escapes metacharacters before RegExp construction.",
+      "risk_assessment": ""
+    },
+    {
+      "id": "SEC-DIS-004",
+      "repository": "Dishweaver",
+      "version": "0.2.13-preview",
+      "title": "OSV-Scanner coverage gap: Android Gradle dependencies have no lockfile",
+      "tool": "OSV-Scanner 2.8.0 coverage review",
+      "rule": "coverage-gap",
+      "severity": "low",
+      "location": "android/app/build.gradle (okhttp 4.12.1, mlkit text-recognition 16.0.1, genai-prompt 1.0.0-beta4, genai-speech-recognition 1.0.0-alpha2); tools/speech-probe/app/build.gradle",
+      "status": "open",
+      "remediation": "Add Gradle dependency locking and a CI step that generates lockfiles so OSV-Scanner can check Android dependencies. Dependabot gradle entries cover update PRs now.",
+      "verification": "Open. OSV-Scanner 2.8.0 scanned package-lock.json only on 2026-12-21.",
+      "risk_assessment": ""
+    }
+  ]
+}
