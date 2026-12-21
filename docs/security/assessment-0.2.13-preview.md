@@ -12,8 +12,8 @@
 | Item | Result |
 | --- | --- |
 | Release gate (`node scripts/security/release-gate.mjs`) | **PASS** (SEC-DIS-001 is medium, so it does not block the gate) |
-| Tool runs | Gitleaks pass, Semgrep pass (no ERROR-level), OSV-Scanner pass after semver override (0 entries), Trivy pass, fuzz pass |
-| Findings (register) | Critical 0, High 0, Medium 1 fixed (SEC-DIS-001), Low 1 open, False positives 2, Coverage gap 1 low open |
+| Tool runs | Gitleaks pass, Semgrep pass (no ERROR-level), OSV-Scanner pass after semver and plist overrides (0 entries), Trivy pass, fuzz pass |
+| Findings (register) | Critical 0, High 1 fixed (SEC-DIS-005), Medium 1 fixed (SEC-DIS-001), Low 1 open, False positives 2, Coverage gap 1 low open |
 | Not executed | OWASP ZAP baseline locally (no Docker locally; CI job added), Gradle/Android build and instrumentation tests |
 
 ## 2. Tool results
@@ -24,7 +24,7 @@ All tools were installed from `docs/security/tool-versions.lock` with checksum v
 | --- | --- | --- | --- | --- |
 | Gitleaks | 8.30.1 | `bash scripts/security/run-gitleaks.sh` | PASS | 0 findings in history and working tree |
 | Semgrep CE | 1.190.0 | `bash scripts/security/run-semgrep.sh` | PASS (0 ERROR) | 4 warnings: 3 exported-launcher activities (false positive), 1 escaped RegExp (false positive) |
-| OSV-Scanner | 2.8.0 | `bash scripts/security/run-osv.sh` | PASS (after fix) | Initially 1 entry: semver@7.8.5 (GHSA-rfgr-cjwv-66j6, CVSS 6.2, ReDoS) via devDependency `@capacitor/cli@8.5.2` — SEC-DIS-001 (medium). Fixed with an npm override for semver 7.8.6; lockfile re-scan found no issues |
+| OSV-Scanner | 2.8.0 | `bash scripts/security/run-osv.sh` | PASS (after fixes) | Initial entry: semver@7.8.5 (GHSA-rfgr-cjwv-66j6, CVSS 6.2, ReDoS) via devDependency `@capacitor/cli@8.5.2` — SEC-DIS-001 (medium). CI re-run also matched a new advisory: plist@3.1.1 (GHSA-rwwr-mcmf-whxp, CVSS 8.7, uncontrolled resource consumption) — SEC-DIS-005 (high). Both fixed with npm overrides (semver 7.8.6, plist 5.2.2); lockfile re-scan found no issues |
 | Trivy | 0.77.0 | `bash scripts/security/run-trivy.sh` | PASS | Filesystem/config scan: 0 HIGH/CRITICAL, 0 other misconfigurations; no container image |
 | fast-check fuzz | 5.0.1 | `npm run fuzz` (`tests/fuzz/pairing.fuzz.test.mjs`) | PASS | 4 properties, 300 runs each: `fccOrigin` returns only https origins or throws; refuses http and embedded credentials; `pairingFromText` never throws; valid pairing round-trips |
 | OWASP ZAP baseline | 2.17.1 image `sha256:d0fa...` | `run-zap-baseline.sh` / CI job | **NOT RUN locally** | No Docker engine in the audit environment. CI job added: builds the app and starts the Vite production preview (`vite preview`) on `http://127.0.0.1:5174/`, then scans it with synthetic/empty storage. The Vite dev server is not used in CI because its `server.fs.deny` pattern `**/work/**` blocks the GitHub runner workspace path `/home/runner/work/...` with HTTP 403 |
@@ -45,6 +45,7 @@ All tools were installed from `docs/security/tool-versions.lock` with checksum v
 Full fields are in `docs/security/findings-register.md`.
 
 - **SEC-DIS-001 (medium, fixed 2026-12-21):** semver@7.8.5 ReDoS through `@capacitor/cli@8.5.2` (dev dependency, not shipped in the APK). Fixed with an npm override for semver 7.8.6 (the patched release for GHSA-rfgr-cjwv-66j6). Verification: OSV-Scanner 2.8.0 lockfile scan reports no issues; `npm test` 231 pass; `npm run fuzz` 4/4 properties pass. Cross-agent review pending before merge.
+- **SEC-DIS-005 (high, fixed 2026-12-21):** plist@3.1.1 (dev dependency through `@capacitor/cli@8.5.2`) has GHSA-rwwr-mcmf-whxp / CVE-2026-124078 (CVSS 8.7, uncontrolled resource consumption in the binary plist parser), fixed in plist 5.0.1. Fixed with an npm override for plist 5.2.2. Verification: `require("plist")` parse/build works on Node 24; `cap --version` reports 8.5.2; `npm test` 231 pass; `npm run fuzz` 4/4 properties pass; OSV-Scanner 2.8.0 lockfile scan reports no issues. Cross-agent review pending before merge.
 - **SEC-DIS-002 (false positive):** exported activities are the MAIN/LAUNCHER entries of the app and the speech-probe tools; Android 12+ requires exported=true for launcher activities.
 - **SEC-DIS-003 (false positive):** `src/lib/website.ts:116` escapes page metadata with `replace(/[.*+?^${}()|[\]\\]/g, "\\$&")` before building the RegExp.
 - **SEC-DIS-004 (low, open):** no Gradle lockfile for `android/` and `tools/speech-probe/`; OSV-Scanner cannot check Android dependencies. Add dependency locking to close the gap.
@@ -61,5 +62,5 @@ Full fields are in `docs/security/findings-register.md`.
 
 - Fuzz target: PASS (4/4 properties, 300 runs each).
 - Existing unit tests (`npm test`: 24 test files incl. security validation and FCC sync tests) were not re-run in this setup because no application code changed; the new CI tests job runs `npm test` and `npm run fuzz`.
-- Local pipeline before the semver fix: `bash scripts/security/run-all.sh` → Gitleaks pass, Semgrep pass, OSV findings (medium), Trivy pass, fuzz pass. After the override: OSV-Scanner 2.8.0 lockfile scan reports no issues; `npm test` 231 pass; `npm run fuzz` 4/4 properties pass.
-- Release gate: PASS (no open high/critical findings).
+- Local pipeline before the fixes: `bash scripts/security/run-all.sh` → Gitleaks pass, Semgrep pass, OSV findings (medium), Trivy pass, fuzz pass. After the semver 7.8.6 and plist 5.2.2 overrides: OSV-Scanner 2.8.0 lockfile scan reports no issues; `npm test` 231 pass; `npm run fuzz` 4/4 properties pass.
+- Release gate: PASS (no open high/critical findings; SEC-DIS-005 is high, fixed with verification).
