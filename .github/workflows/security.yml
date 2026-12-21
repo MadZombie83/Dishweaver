@@ -56,8 +56,11 @@ jobs:
     uses: MadZombie83/chezburber-security/.github/workflows/reusable-zap-baseline.yml@88fed667dfca00b82cb5af20c8eda03ccc373af1
     with:
       node-version: "24"
-      setup-command: "npm ci --ignore-scripts --no-audit --no-fund"
-      start-command: "npm run dev"
+      # Build the app and scan the production preview. The Vite dev server's
+      # server.fs.deny pattern **/work/** blocks the GitHub runner workspace
+      # path /home/runner/work/... with HTTP 403, so it cannot serve the scan.
+      setup-command: "npm ci --no-audit --no-fund && npm run build"
+      start-command: "./node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort"
       target-url: "http://127.0.0.1:5174/"
 
   release-gate:
