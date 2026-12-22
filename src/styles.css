@@ -391,3 +391,11 @@ summary { cursor: pointer; color: var(--ink-muted); }
 .fcc-meals li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
 .fcc-meal-type { text-transform: capitalize; font-size: 12px; letter-spacing: .04em; color: var(--ink-faint); min-width: 68px; }
 .fcc-plan-title { margin: 20px 0 8px; font-size: 16px; }
+
+/* Report a bug dialog */
+.bug-report-section { display: grid; gap: 6px; }
+.bug-report-preview { min-height: 180px !important; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; white-space: pre; overflow: auto; }
+.bug-report-notes { min-height: 90px !important; }
+.bug-report-privacy { font-size: 13px; color: var(--ink-muted); margin: 0; line-height: 1.5; }
+.bug-report-status { font-size: 14px; color: var(--leaf-text); margin: 0; }
+.bug-report-actions { justify-content: flex-start; }

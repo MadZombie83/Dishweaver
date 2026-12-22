@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { BookOpen, Camera, ChefHat, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleHelp, Clock3, Cpu, Download, ExternalLink, FileText, Heart, ImagePlus, Link2, LoaderCircle, Music2, Play, Plus, Search, Send, Share2, ShoppingBasket, SquareCheck, Star, Trash2, Upload, Users, Video, X } from "lucide-react";
+import { BookOpen, Bug, Camera, ChefHat, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, CircleHelp, Clock3, Cpu, Download, ExternalLink, FileText, Heart, ImagePlus, Link2, LoaderCircle, Music2, Play, Plus, Search, Send, Share2, ShoppingBasket, SquareCheck, Star, Trash2, Upload, Users, Video, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -15,6 +15,8 @@ import type { UnreadableRecipe } from "@/lib/library";
 import { OnDeviceAiSettings } from "@/components/on-device-ai-settings";
 import { FccDialog } from "@/components/fcc-dialog";
 import { HelpDialog } from "@/components/help-dialog";
+import { BugReportDialog } from "@/components/bug-report-dialog";
+import { installErrorCapture } from "@/lib/bug-report";
 import { autoSync, currentSyncState, queueDeletedRecipe, queueSavedRecipe } from "@/lib/fcc-auto";
 import { analyzeOnDevice, phoneAiEnabled } from "@/lib/on-device-ai";
 import { needsAutomaticAnalysis } from "@/lib/ingredient-separation";
@@ -93,6 +95,7 @@ export default function RecipeApp() {
   const [aiOpen, setAiOpen] = useState(false);
   const [fccOpen, setFccOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [bugReportOpen, setBugReportOpen] = useState(false);
   const libraryRef = useRef<HTMLDivElement>(null);
   // The card that opened a recipe, so Edit recipe can hand focus back to it after Cancel.
   const cardOpener = useRef<HTMLElement | null>(null);
@@ -213,7 +216,8 @@ export default function RecipeApp() {
       if (importing || deleting || backingUp) return;
       if (newCategoryOpen) { setNewCategoryOpen(false); return; }
       if (unreadableOpen) { setUnreadableOpen(false); return; }
-      if (helpOpen) setHelpOpen(false);
+      if (bugReportOpen) setBugReportOpen(false);
+      else if (helpOpen) setHelpOpen(false);
       else if (aiOpen) setAiOpen(false);
       else if (shoppingOpen) setShoppingOpen(false);
       else if (confirmDelete) setConfirmDelete(false);
@@ -222,8 +226,9 @@ export default function RecipeApp() {
       else if (selected) setSelected(null);
       else void App.minimizeApp();
     };
-  }, [mode, selected, confirmDelete, importing, deleting, backingUp, aiOpen, helpOpen, cooking, shoppingOpen, unreadableOpen, newCategoryOpen]);
+  }, [mode, selected, confirmDelete, importing, deleting, backingUp, aiOpen, helpOpen, bugReportOpen, cooking, shoppingOpen, unreadableOpen, newCategoryOpen]);
   useEffect(() => { setNoteDraft(selected?.notes || ""); }, [selected?.id]);
+  useEffect(() => installErrorCapture(window), []);
   useEffect(() => {
     if (!native) return;
     let active = true;
@@ -478,7 +483,7 @@ export default function RecipeApp() {
 
   return <TooltipProvider><Toaster position="bottom-right" richColors />
     <header className="topbar"><a className="brand" href="/" aria-label="Dishweaver home"><img src="/brand/dishweaver-logo.png" alt="Dishweaver — Find it anywhere. Cook it at home." width="1271" height="410" /></a>
-      <div className="account"><IconButton label={openShopping ? `Shopping list, ${openShopping} to buy` : "Shopping list"} onClick={() => setShoppingOpen(true)}><span className="shopping-badge-wrap"><ShoppingBasket size={18} />{openShopping > 0 && <span className="shopping-badge" aria-hidden="true">{openShopping}</span>}</span></IconButton>{native && <IconButton label="Family Command Center" disabled={importing || !!mode || !!selected || backingUp} onClick={() => setFccOpen(true)}><Send size={18} /></IconButton>}{native && <IconButton label="Phone AI settings" disabled={importing || !!mode || !!selected || backingUp} onClick={() => setAiOpen(true)}><Cpu size={18} /></IconButton>}<IconButton label="Back up cookbook" disabled={backingUp || loading} onClick={() => void backup()}><Download size={18} /></IconButton><IconButton label="Restore cookbook" disabled={backingUp || loading} onClick={() => restoreInput.current?.click()}><Upload size={18} /></IconButton><input ref={restoreInput} type="file" accept="application/json,.json" aria-label="Restore backup file" className="sr-only" onChange={e => void restore(e.target.files?.[0])} /><IconButton label="Help and about" onClick={() => setHelpOpen(true)}><CircleHelp size={18} /></IconButton></div>
+      <div className="account"><IconButton label={openShopping ? `Shopping list, ${openShopping} to buy` : "Shopping list"} onClick={() => setShoppingOpen(true)}><span className="shopping-badge-wrap"><ShoppingBasket size={18} />{openShopping > 0 && <span className="shopping-badge" aria-hidden="true">{openShopping}</span>}</span></IconButton>{native && <IconButton label="Family Command Center" disabled={importing || !!mode || !!selected || backingUp} onClick={() => setFccOpen(true)}><Send size={18} /></IconButton>}{native && <IconButton label="Phone AI settings" disabled={importing || !!mode || !!selected || backingUp} onClick={() => setAiOpen(true)}><Cpu size={18} /></IconButton>}<IconButton label="Back up cookbook" disabled={backingUp || loading} onClick={() => void backup()}><Download size={18} /></IconButton><IconButton label="Restore cookbook" disabled={backingUp || loading} onClick={() => restoreInput.current?.click()}><Upload size={18} /></IconButton><input ref={restoreInput} type="file" accept="application/json,.json" aria-label="Restore backup file" className="sr-only" onChange={e => void restore(e.target.files?.[0])} /><IconButton label="Report a bug" disabled={importing || !!mode || !!selected || backingUp} onClick={() => setBugReportOpen(true)}><Bug size={18} /></IconButton><IconButton label="Help and about" onClick={() => setHelpOpen(true)}><CircleHelp size={18} /></IconButton></div>
     </header>
     <main className="page" id="main" tabIndex={-1}>
       {draftStorageFailed && <p className="error-message" role="alert">Your unfinished recipe couldn't be kept on this device. Keep the app open until you save it.</p>}
@@ -512,7 +517,7 @@ export default function RecipeApp() {
           <button className="icon-button" type="button" aria-label="Next page" disabled={pageInfo.page === pageInfo.pageCount} onClick={() => goToPage(pageInfo.page + 1)}><ChevronRight size={20} /></button>
         </div>
       </nav>}
-      <footer className="footnote"><span>Original creators keep the credit.</span><div className="footnote-links"><button className="text-button" type="button" onClick={() => setHelpOpen(true)}>Help &amp; about</button><a href="https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg" target="_blank" rel="noopener noreferrer">Sample photo: IgorCalzone1 / CC BY-SA 4.0<span className="sr-only"> (opens in a new tab)</span></a></div></footer>
+      <footer className="footnote"><span>Original creators keep the credit.</span><div className="footnote-links"><button className="text-button" type="button" onClick={() => setBugReportOpen(true)}>Report a bug</button><button className="text-button" type="button" onClick={() => setHelpOpen(true)}>Help &amp; about</button><a href="https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg" target="_blank" rel="noopener noreferrer">Sample photo: IgorCalzone1 / CC BY-SA 4.0<span className="sr-only"> (opens in a new tab)</span></a></div></footer>
     </main>
     <Dialog open={mode !== null} onOpenChange={open => { if (!open && !importing) closeReview(); }}><DialogContent className="modal" returnFocusTo={cardOpener.current}><DialogHeader><DialogTitle>{dialogTitle}</DialogTitle><DialogDescription>{dialogDescription}</DialogDescription></DialogHeader>
       {mode === "pick" ? <><div className="pick-list">{pickDrafts.map(value => <button key={`${value.title}-${value.ingredients.length}`} className="secondary-button" type="button" disabled={importing} onClick={() => void pickDraft(value)}><span>{value.title}</span><small>{value.ingredients.length} ingredient{value.ingredients.length === 1 ? "" : "s"} · {value.steps.length} step{value.steps.length === 1 ? "" : "s"}</small></button>)}</div>{error && <p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={closeReview}>Cancel</button></div></> : mode === "video" || mode === "image" ? <form key="media" onSubmit={uploadMedia}>{!native ? <div className="review-notice">On-device text recognition is available in the Android app.</div> : <><label className="form-label" htmlFor="media-link">Original post link (optional)</label><input id="media-link" className="text-input" type="url" maxLength={2000} value={link} onChange={e=>setLink(e.target.value)} /></>}{error&&<p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={()=>startText()}>Add recipe text</button>{native&&<button className="primary-button" type="submit" disabled={importing}>{importing?<LoaderCircle size={17} className="loading-icon"/>:mode === "image" ? <ImagePlus size={17}/> : <Video size={17}/>}Choose {mode === "image" ? "images" : "video"}</button>}</div></form> : mode === "text" ? <form key="text" onSubmit={e => importRecipe(e, true)}><label className="form-label" htmlFor="caption">Recipe text</label><textarea id="caption" className="text-input transcript-input" maxLength={24000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Ingredients, amounts, cooking steps..." required />
@@ -556,7 +561,8 @@ export default function RecipeApp() {
     </DialogContent></Dialog>
     <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}><AlertDialogContent returnFocusTo={cardOpener.current}><AlertDialogHeader><AlertDialogTitle>Delete this recipe?</AlertDialogTitle><AlertDialogDescription>This removes {selected?.title} from your cookbook.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>Keep recipe</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={e => { e.preventDefault(); void deleteRecipe(); }}>{deleting ? "Deleting..." : "Delete recipe"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <Dialog open={newCategoryOpen} onOpenChange={setNewCategoryOpen}><DialogContent className="modal"><DialogHeader><DialogTitle>New category</DialogTitle><DialogDescription>Name the category. To move a recipe into it, open the recipe and choose the category there.</DialogDescription></DialogHeader><form onSubmit={createCategory}><label className="form-label" htmlFor="new-category">Category name</label><input id="new-category" className="text-input" value={newCategory} onChange={e => setNewCategory(e.target.value)} maxLength={60} placeholder="Desserts" required /><div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" onClick={() => setNewCategoryOpen(false)}>Cancel</button><button className="primary-button" type="submit"><Plus size={16} />Add category</button></div></form></DialogContent></Dialog>
-    <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} nativeApp={native} />
+    <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} nativeApp={native} onReportBug={() => { setHelpOpen(false); setBugReportOpen(true); }} />
+    <BugReportDialog open={bugReportOpen} onOpenChange={setBugReportOpen} nativeApp={native} />
     {native && <OnDeviceAiSettings open={aiOpen} onOpenChange={setAiOpen} onEnabledChange={setAiEnabled} />}
     {native && <FccDialog open={fccOpen} onOpenChange={setFccOpen} onSynced={() => { setCategoryNames(loadCategories()); void loadRecipes(); }} />}
   </TooltipProvider>;
