@@ -11,10 +11,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
  * extras. The About tab carries the version, where the data lives, and the
  * credits the footnote already gives.
  */
-export function HelpDialog({ open, onOpenChange, nativeApp }: {
+export function HelpDialog({ open, onOpenChange, nativeApp, onReportBug }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   nativeApp: boolean;
+  onReportBug: () => void;
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="modal">
     <DialogHeader>
@@ -103,6 +104,11 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. Dishweaver never records from the microphone.</li>
             <li>Saved entries Dishweaver can&apos;t read are hidden behind a notice. <strong>Review and delete</strong> clears only those.</li>
           </ul>
+        </section>
+
+        <section className="help-section">
+          <h3>Report a bug</h3>
+          <p><button className="text-button" type="button" onClick={onReportBug}>Report a bug</button> collects the app version and device details on this phone for you to check. Add what happened, then copy it, download it or open a GitHub issue. Nothing is sent until you choose.</p>
         </section>
       </TabsContent>
 
