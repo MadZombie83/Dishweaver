@@ -8,7 +8,7 @@ Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a s
 
 ## Install
 
-The [latest published preview is 0.2.14](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). A **0.2.15-preview APK has been built and verified**, including the updated help below; its GitHub release-asset upload is pending. See [0.2.15 build notes](docs/RELEASE-0.2.15-preview.md) for its filename and checksum. Back up your recipes before updating.
+**[Download the 0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). The APK includes the updated help below. See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. Back up your recipes before updating.
 
 Dishweaver is an update to the existing Android app (package `app.reelcipe.cookbook`). Install it over the old version with `adb install -r`. Do not uninstall the app or clear its data, or your saved recipes will be lost.
 
@@ -62,7 +62,7 @@ Dishweaver-owned code is **source-available proprietary software**, not open sou
 
 ## Current preview
 
-Latest built preview: **0.2.15-preview**; public APK upload is pending. Latest published preview: **0.2.14-preview**. See [0.2.15 build notes](docs/RELEASE-0.2.15-preview.md) for the checksum and validation scope. This is not a Google Play release.
+Current published preview: **0.2.15-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview) provides the APK and SHA256SUMS.txt. See [build notes](docs/RELEASE-0.2.15-preview.md) for validation scope. The 0.2.14 release remains historical. This is not a Google Play release.
 
 Changes since 0.2.14-preview:
 
@@ -80,7 +80,7 @@ Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for re
 
 ## Developers and testers
 
-The current source version is **0.2.15** (versionCode 60). The built APK bundles the guided help and Phone AI controls described here. The build notes record provenance and checks; no v0.2.15-preview release tag or public APK download is claimed until the release is published.
+The current source version is **0.2.15** (versionCode 60), published from `main` under tag **v0.2.15-preview**. The APK bundles the guided help and Phone AI controls described here. The build notes record provenance, checks and the APK checksum.
 
 Requirements: Node.js, npm, JDK 21 and the Android SDK (Platform 36, Build-Tools 35.0.0). Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools. See [Android SDK setup](docs/SDK-SETUP.md).
 

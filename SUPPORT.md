@@ -4,7 +4,7 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Get started
 
-1. The [latest published preview is 0.2.14](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). The **0.2.15-preview APK is built and verified**, with its GitHub upload pending; see [the build notes](docs/RELEASE-0.2.15-preview.md). The expanded help and Basic speech download button described below require 0.2.15. Most people do not need to build source code.
+1. Download the [0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. The APK includes the expanded help and Basic speech download button described below. Most people do not need to build source code.
 2. Back up your recipes before updating. The app stores them in a local database on the phone.
 3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
 4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.

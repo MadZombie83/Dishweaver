@@ -1,10 +1,10 @@
 # Dishweaver 0.2.15-preview — build and release notes
 
-The Android APK has been built and verified. **Public GitHub release-asset upload
-is pending**: the available connector can update source and pull requests but
-cannot upload binary releases, and no authenticated CLI/browser upload session
-was available. The latest published download remains 0.2.14-preview. No
-v0.2.15-preview release tag or public download is claimed yet.
+The verified Android APK is published as a GitHub pre-release from `main` under
+tag **v0.2.15-preview**. [Download the APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk)
+or open the [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview).
+The release also includes [SHA256SUMS.txt](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/SHA256SUMS.txt).
+The 0.2.14 preview remains available as a historical release.
 
 ## Built artifact
 
@@ -83,10 +83,9 @@ No installation on the owner's phone, real Nano download/inference, or new live
 social-post import was performed for this build. Confirm those on the phone;
 building successfully and checking bundled help do not establish them.
 
-## Publish the verified download
+## Publication
 
-Create a pre-release named `0.2.15-preview` with tag `v0.2.15-preview` at the final
-build-source commit from PR #3. Upload the APK above and `SHA256SUMS.txt`, verify
-the asset's size/hash against this record, then update README/Support to point to
-that published release. Keep the 0.2.14 release as historical; do not overwrite it.
-Signing keys and cookbook data must not be uploaded with the release.
+PR #3 was merged into `main`; the release tag includes the matching version,
+source and documentation. GitHub's uploaded-asset digest and size match the
+verified local APK above. Only the APK and checksum file are attached; signing
+keys and cookbook data are not release assets.
