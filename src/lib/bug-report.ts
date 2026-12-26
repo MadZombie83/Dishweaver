@@ -101,22 +101,18 @@ export function installErrorCapture(win: Window = window, log: ErrorLog = appErr
   };
 }
 
-/** Collect an allowlisted snapshot of the current browser or Android WebView. */
+/** Collect an allowlisted snapshot of the current Android WebView or test browser. */
 export function collectEnvironment(
   win: Window = window,
   options: { nativeApp?: boolean } = {},
 ): BugReportEnvironment {
   const nav = win.navigator;
-  const standalone = typeof win.matchMedia === "function"
+  const isStandalone = typeof win.matchMedia === "function"
     ? win.matchMedia("(display-mode: standalone)").matches
     : false;
-  const iosStandalone = (nav as Navigator & { standalone?: boolean }).standalone === true;
-  const isStandalone = standalone || iosStandalone;
   const context = options.nativeApp
     ? "Android app (Capacitor WebView)"
-    : isStandalone
-      ? "Web app (standalone window)"
-      : "Web browser";
+    : "Browser preview (development or test)";
   const screenSize = win.screen ? `${win.screen.width}x${win.screen.height}` : "unknown";
   const viewportSize = `${win.innerWidth}x${win.innerHeight}`;
   const ratio = typeof win.devicePixelRatio === "number" ? `${Math.round(win.devicePixelRatio * 100) / 100}` : "unknown";
@@ -126,7 +122,7 @@ export function collectEnvironment(
     platform: cleanLine(nav.platform || "unknown", 60),
     language: cleanLine(nav.language || "unknown", 20),
     online: nav.onLine === false ? "no" : "yes",
-    displayMode: isStandalone ? "standalone" : "browser",
+    displayMode: options.nativeApp ? "android-app" : isStandalone ? "standalone" : "browser",
     screen: cleanLine(screenSize, 20),
     viewport: cleanLine(viewportSize, 20),
     pixelRatio: cleanLine(ratio, 10),

@@ -76,6 +76,8 @@ The APK is signed with the existing debug key so it can update an installed copy
 
 ## Questions and bug reports
 
+In the Android app, tap the bug icon or **Report a bug** in Help & about. The app collects non-personal device details for you to check. Add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
+
 Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for reproducible bugs and [Discussions](https://github.com/MadZombie83/Dishweaver/discussions) for questions and feedback. Start with [Support](SUPPORT.md). Never post recipes you did not write, private links, passwords, pairing codes, database backups or signing keys. Report suspected security problems privately using [Security](SECURITY.md).
 
 ## Developers and testers

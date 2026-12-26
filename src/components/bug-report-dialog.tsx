@@ -116,7 +116,7 @@ export function BugReportDialog({ open, onOpenChange, nativeApp }: {
     <DialogContent className="modal bug-report-dialog">
       <DialogHeader>
         <DialogTitle>Report a bug</DialogTitle>
-        <DialogDescription>Dishweaver collected the details below on this device. Nothing is sent until you choose Copy, Download or Open GitHub issue.</DialogDescription>
+        <DialogDescription>Dishweaver collected the details below on this phone. Nothing is sent until you choose Copy, Download or Open GitHub issue.</DialogDescription>
       </DialogHeader>
 
       <section className="bug-report-section">

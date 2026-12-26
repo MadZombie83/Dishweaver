@@ -11,7 +11,7 @@ import {
 } from '../src/lib/bug-report.ts';
 
 const environment = {
-  context: 'Web browser',
+  context: 'Browser preview (development or test)',
   userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
   platform: 'Linux armv8l',
   language: 'en-GB',
@@ -46,7 +46,7 @@ test('environment collection returns only allowlisted safe fields', () => {
     devicePixelRatio: 2.625,
   };
   const web = collectEnvironment(win, { nativeApp: false });
-  assert.equal(web.context, 'Web browser');
+  assert.equal(web.context, 'Browser preview (development or test)');
   assert.equal(web.screen, '412x915');
   assert.equal(web.viewport, '412x839');
   assert.equal(web.pixelRatio, '2.63');
@@ -54,10 +54,11 @@ test('environment collection returns only allowlisted safe fields', () => {
 
   const android = collectEnvironment(win, { nativeApp: true });
   assert.equal(android.context, 'Android app (Capacitor WebView)');
+  assert.equal(android.displayMode, 'android-app');
 
   const standalone = collectEnvironment({ ...win, matchMedia: () => ({ matches: true }) });
   assert.equal(standalone.displayMode, 'standalone');
-  assert.equal(standalone.context, 'Web app (standalone window)');
+  assert.equal(standalone.context, 'Browser preview (development or test)');
 });
 
 test('error log keeps the last five messages, capped and redacted', () => {
@@ -74,10 +75,10 @@ test('error log keeps the last five messages, capped and redacted', () => {
 
 test('formatted report has the expected sections, notes and no private data', () => {
   const errors = [{ at: '2026-12-22T00:00:00.000Z', message: 'Import failed for https://secret.example/recipe?token=abc' }];
-  const report = formatBugReport({ version: '0.2.13', environment, errors, notes: 'Steps: tap Import, then wait.', now: new Date('2026-12-22T00:05:00.000Z') });
+  const report = formatBugReport({ version: '0.2.14', environment, errors, notes: 'Steps: tap Import, then wait.', now: new Date('2026-12-22T00:05:00.000Z') });
   assert.match(report, /^Dishweaver bug report\nGenerated: 2026-12-22T00:05:00.000Z/);
-  assert.match(report, /- Version: 0\.2\.13/);
-  assert.match(report, /- Context: Web browser/);
+  assert.match(report, /- Version: 0\.2\.14/);
+  assert.match(report, /- Context: Browser preview \(development or test\)/);
   assert.match(report, /- Screen: 412x915/);
   assert.match(report, /Recent errors\n- \[2026-12-22T00:00:00\.000Z\] Import failed for \[url\]/);
   assert.match(report, /What the user added\nSteps: tap Import, then wait\./);
@@ -87,20 +88,20 @@ test('formatted report has the expected sections, notes and no private data', ()
 });
 
 test('report with no notes shows a placeholder and no captured errors is explicit', () => {
-  const report = formatBugReport({ version: '0.2.13', environment, now: new Date('2026-12-22T00:05:00.000Z') });
+  const report = formatBugReport({ version: '0.2.14', environment, now: new Date('2026-12-22T00:05:00.000Z') });
   assert.match(report, /Recent errors\n- None captured/);
   assert.match(report, /What the user added\n\(none provided\)/);
 });
 
 test('GitHub issue URL is correctly encoded and body is capped at 6000 characters', () => {
-  const url = buildIssueUrl({ version: '0.2.13', environment, notes: 'Import button does nothing & shows "error"\nSecond line', now: new Date('2026-12-22T00:05:00.000Z') });
+  const url = buildIssueUrl({ version: '0.2.14', environment, notes: 'Import button does nothing & shows "error"\nSecond line', now: new Date('2026-12-22T00:05:00.000Z') });
   const parsed = new URL(url);
   assert.equal(parsed.origin + parsed.pathname, 'https://github.com/MadZombie83/Dishweaver/issues/new');
   assert.equal(parsed.searchParams.get('title'), '[Bug] Import button does nothing & shows "error"');
   assert.match(parsed.searchParams.get('body') ?? '', /What the user added\nImport button does nothing & shows "error"\nSecond line/);
 
   const longNotes = 'A'.repeat(2000) + '\n' + 'B'.repeat(9000);
-  const longUrl = buildIssueUrl({ version: '0.2.13', environment, notes: longNotes, now: new Date('2026-12-22T00:05:00.000Z') });
+  const longUrl = buildIssueUrl({ version: '0.2.14', environment, notes: longNotes, now: new Date('2026-12-22T00:05:00.000Z') });
   const longBody = new URL(longUrl).searchParams.get('body') ?? '';
   assert.ok(longBody.length <= 6000);
   assert.match(longBody, /Report shortened to fit a GitHub issue link/);
@@ -114,7 +115,7 @@ test('issue title is short, single line, with a fallback', () => {
 });
 
 test('download file name uses the app, safe version and UTC timestamp', () => {
-  const name = reportFileName('0.2.13', new Date('2026-12-22T00:05:09.000Z'));
-  assert.equal(name, 'bug-report-dishweaver-0.2.13-20261222-000509.txt');
+  const name = reportFileName('0.2.14', new Date('2026-12-22T00:05:09.000Z'));
+  assert.equal(name, 'bug-report-dishweaver-0.2.14-20261222-000509.txt');
   assert.equal(reportFileName('bad/version value', new Date('2026-12-22T00:05:09.000Z')), 'bug-report-dishweaver-bad-version-value-20261222-000509.txt');
 });
