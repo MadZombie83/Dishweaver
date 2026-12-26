@@ -4,7 +4,7 @@ name: Security
 # unit tests and OWASP ZAP baseline (loopback Vite test server).
 # Reusable workflows live in MadZombie83/chezburber-security and are pinned to
 # a full commit SHA. Mark the jobs below as required status checks in branch
-# protection. See docs/security/assessment-0.2.13-preview.md.
+# protection. See docs/security/assessment-0.2.13-preview.md for the 0.2.13-preview baseline.
 
 on:
   push:

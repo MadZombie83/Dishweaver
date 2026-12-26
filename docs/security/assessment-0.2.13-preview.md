@@ -1,6 +1,9 @@
 # Security assessment — Dishweaver 0.2.13-preview
 
+> Historical assessment of the 0.2.13-preview commit `fff611c`. Dishweaver is an Android-only app; see [README.md](../../README.md) for the current 0.2.14 preview.
+
 - **Version:** 0.2.13-preview (versionCode 58)
+- **Platform:** Android only
 - **Commit tested:** `fff611c21040430f26c66f0f02484d455ff13325` (default branch `main`, 2026-12-19)
 - **Assessment date:** 2026-12-21
 - **Assessment ID:** SEC-ASSESS-DIS-2026-12-21-1
