@@ -15,6 +15,7 @@
     "test:security": "node tests/run-browser.mjs security",
     "test:accessibility": "node tests/run-browser.mjs accessibility",
     "test:categories": "node tests/run-browser.mjs categories",
+    "test:bug-report": "node tests/run-browser.mjs bug-report",
     "test:browser:all": "node tests/run-browser.mjs all"
   },
   "dependencies": {
