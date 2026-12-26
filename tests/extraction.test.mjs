@@ -311,3 +311,27 @@ test('captured Android public-player OCR produces five separate drafts, not a co
   assert.match(drafts[0].ingredients.join(' '),/Doritos/);assert.equal(drafts[0].ingredients.some(value=>/meatballs/i.test(value)),false);
   assert.match(drafts[4].ingredients.join(' '),/meatballs/);assert.equal(drafts[4].time,'Bake: 25-30 minutes');
 });
+
+test('heading-less video caption frames become steps and outro lines are left out', () => {
+  for (const line of ['cut the dough into six pieces', 'then begin pinching the edges of the pancake', 'roll out dough into an oval shaped pancake', 'make a series of small cuts on the pancake', 'brush egg on the top of each bread dough then bake for about 18-20 minutes at 350F']) {
+    const value = extractCaption(line);
+    assert.deepEqual(value.ingredients, []);
+    assert.deepEqual(value.steps, [line]);
+  }
+  for (const name of ['Baked Bread with Nutella', 'Cool Ranch Dip']) {
+    const title = extractCaption(name);
+    assert.equal(title.title, name);
+    assert.deepEqual(title.steps, []);
+  }
+  assert.deepEqual(extractCaption('This recipe is wonderful. I recommend it to everyone').steps, []);
+  assert.deepEqual(extractCaption('Hope you enjoy it Thank you for watching').steps, []);
+});
+
+test('ingredient lines with preparation words stay whole and are not split into steps', () => {
+  const beef = extractCaption('Beef stew\nIngredients\n1 lb beef, cut into cubes\n2 tbsp oil\nInstructions\nCook the beef.');
+  assert.deepEqual(beef.ingredients, ['1 lb beef, cut into cubes', '2 tbsp oil']);
+  assert.deepEqual(beef.steps, ['Cook the beef.']);
+  const beans = extractCaption('Green bean salad\nIngredients\nCut green beans, drained\n1 cup milk\nInstructions\nMix well.');
+  assert.deepEqual(beans.ingredients, ['Cut green beans, drained', '1 cup milk']);
+  assert.deepEqual(beans.steps, ['Mix well.']);
+});

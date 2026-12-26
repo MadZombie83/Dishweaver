@@ -460,30 +460,43 @@ public class LocalCookbookPlugin extends Plugin {
                 retriever.setDataSource(getContext(), uri);
                 long duration = Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
                 if (duration <= 0 || duration > 300000) { call.reject("Choose a video no longer than 5 minutes."); return; }
-                Set<String> lines = new LinkedHashSet<>(); int characters = 0;
+                // Keep the title card and each caption as separate timed frames, so headings
+                // from one card do not change how later frames are parsed. The sample list
+                // already includes the opening title and stays within the parser's 24-frame cap.
+                Set<String> lines = new LinkedHashSet<>(); JSArray frames = new JSArray();
+                int characters = 0; boolean incomplete = false; String previous = "";
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
-                for (int i = 0; i < 12 && characters < 24000; i++) {
+                for (long timeMs : VideoTextSamples.times(0, duration)) {
                     long remaining = deadline - System.nanoTime();
-                    if (remaining <= 0) throw new IllegalStateException("Scan timed out");
-                    long time = (long) (duration * 1000L * (i + 0.5) / 12);
-                    Bitmap frame = videoFrame(retriever, time);
-                    if (frame == null) continue;
-                    Task<Text> pending = null;
+                    if (remaining <= 0) { incomplete = true; break; }
+                    Bitmap frame = null; Task<Text> pending = null;
                     try {
+                        frame = videoFrame(retriever, timeMs * 1000L);
+                        if (frame == null) continue;
                         pending = recognizer.process(InputImage.fromBitmap(frame, 0));
-                        String text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)), TimeUnit.NANOSECONDS).getText();
+                        String text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(20)), TimeUnit.NANOSECONDS).getText().trim();
+                        if (text.isEmpty() || text.equals(previous)) continue;
+                        if (text.length() > 8000 || characters + text.length() > 24000) { incomplete = true; break; }
+                        JSObject value = new JSObject(); value.put("startMs", timeMs); value.put("text", text); frames.put(value);
+                        characters += text.length(); previous = text;
                         for (String line : text.split("\n")) {
                             String clean = line.trim();
-                            if (characters + clean.length() + 1 > 24000) break;
-                            if (!clean.isEmpty() && lines.add(clean)) characters += clean.length() + 1;
+                            if (!clean.isEmpty()) lines.add(clean);
                         }
+                    } catch (OutOfMemoryError | Exception error) {
+                        // Keep the other frames; the draft will show that some frames were unreadable.
+                        incomplete = true;
                     } finally {
                         // A timeout does not cancel ML Kit's in-flight read of this bitmap.
-                        if (pending == null || pending.isComplete()) frame.recycle();
-                        else pending.addOnCompleteListener(ignored -> frame.recycle());
+                        if (frame != null) {
+                            if (pending == null || pending.isComplete()) frame.recycle();
+                            else { Bitmap owned = frame; pending.addOnCompleteListener(ignored -> owned.recycle()); }
+                        }
                     }
                 }
                 JSObject data = new JSObject(); data.put("text", String.join("\n", lines));
+                data.put("videoFrames", frames); data.put("videoTextIncomplete", incomplete);
+                if (incomplete) data.put("videoTextMessage", "Some video frames couldn't be read; printed ingredients or steps may be missing.");
                 data.put("covers", videoCoverChoices(retriever, duration, recognizer));
                 call.resolve(data);
             } catch (OutOfMemoryError e) { call.reject("This video needs more memory than is available. Try a smaller video or paste the caption."); }

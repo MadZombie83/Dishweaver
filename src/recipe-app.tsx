@@ -242,7 +242,11 @@ export default function RecipeApp() {
             if (typeof event.data.sourceUrl !== "string" || !["caption", "image"].includes(event.data.method)) throw new Error("Invalid restored post");
             reviewBatch(draftsFromPublicPostResult(event.data));
           } else if (event.methodName === "scanImages") reviewBatch(draftsFromImages(Array.isArray(event.data.texts) ? event.data.texts : [], Array.isArray(event.data.covers) ? event.data.covers : []));
-          else reviewBatch([draftFromVideoText(event.data.text, "", Array.isArray(event.data.covers) ? event.data.covers : [])]);
+          else reviewBatch([draftFromVideoText(event.data.text, "", Array.isArray(event.data.covers) ? event.data.covers : [], {
+            videoFrames: Array.isArray(event.data.videoFrames) ? event.data.videoFrames : undefined,
+            videoTextIncomplete: event.data.videoTextIncomplete === true,
+            videoTextMessage: typeof event.data.videoTextMessage === "string" ? event.data.videoTextMessage : undefined,
+          })]);
         } catch { toast.error("The source link couldn't be restored. Choose the image or video again."); }
       } else if (!event.success) toast.error("The scan was interrupted. Please choose the image or video again.");
     }).then(keep).catch(() => {});

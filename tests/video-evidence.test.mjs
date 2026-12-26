@@ -75,3 +75,36 @@ test('silent cooking actions yield no invented ingredients and spoken steps supp
   assert.equal(timed.time,'Bake: 25 minutes');
   assert.deepEqual(timed.ingredients,[]);
 });
+
+test('a saved-video title frame and separate caption frames keep the name and put captions in instructions',()=>{
+  // Frame texts from the real Bread with Nutella Recipe video used for the saved-video test.
+  const frames=[
+    frame(1000,'Baked Bread with Nutella'),
+    frame(5100,'Ingredients\n2 cups bread flour\n1 tsp yeast\n3/4 cup milk\n1 egg\n6g sugar\n2g salt\n30g butter\n3-5 tbsp nutella'),
+    frame(15400,'Please watch my other video, baked break with Nutella, on how to make the dough'),
+    frame(25700,'cut the dough into six pieces'),
+    frame(36000,'put 1/2 tbsp nutella on the center of the pancake'),
+    frame(46000,'then begin pinching the edges of the pancake'),
+    frame(56000,'roll out dough into an oval shaped pancake'),
+    frame(66000,'make a series of small cuts on the pancake'),
+    frame(76000,'roll it, then put two sides together'),
+    frame(87000,'let the bread dough rest for about 30 minutes'),
+    frame(97000,'brush egg on the top of each bread dough then bake for about 18-20 minutes at 350F'),
+    frame(103000,'This recipe is wonderful. I recommend it to everyone'),
+    frame(108000,'Hope you enjoy it Thank you for watching'),
+  ];
+  const result=mergeVideoEvidence(blank,{videoFrames:frames});
+  assert.equal(result.title,'Baked Bread with Nutella');
+  assert.deepEqual(result.ingredients,['2 cups bread flour','1 tsp yeast','3/4 cup milk','1 egg','6g sugar','2g salt','30g butter','3-5 tbsp nutella']);
+  assert.deepEqual(result.steps,['cut the dough into six pieces','put 1/2 tbsp nutella on the center of the pancake','then begin pinching the edges of the pancake','roll out dough into an oval shaped pancake','make a series of small cuts on the pancake','roll it, then put two sides together','let the bread dough rest for about 30 minutes','brush egg on the top of each bread dough then bake for about 18-20 minutes at 350F']);
+  assert.doesNotMatch([...result.ingredients,...result.steps].join(' '),/watch my other|recommend it|Hope you enjoy/);
+  assert.equal(result.extractionStatus,undefined);
+  assert.equal(recipeSchema.safeParse(result).success,true);
+});
+
+test('a title-only card names a dish that is not in the built-in dish list',()=>{
+  const result=mergeVideoEvidence(blank,{videoFrames:[frame(1000,'Crispy Gnocchi'),frame(2500,'Ingredients\n8 oz gnocchi\n1 tbsp butter'),frame(5000,'Instructions\nPan fry the gnocchi.')]});
+  assert.equal(result.title,'Crispy Gnocchi');
+  assert.deepEqual(result.ingredients,['8 oz gnocchi','1 tbsp butter']);
+  assert.deepEqual(result.steps,['Pan fry the gnocchi.']);
+});

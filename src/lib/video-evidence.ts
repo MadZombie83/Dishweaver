@@ -27,7 +27,13 @@ export function mergeVideoEvidence(draft: Draft, evidence: VideoEvidence, range?
     const unique = (lines: string[]) => [...new Set(lines.map(line => line.trim()).filter(Boolean))];
     const text = unique(usable.flatMap(frame => frame.text.split("\n"))).join("\n");
     const parsed = usable.map(frame => extractCaption(frame.text));
-    const titles = [...new Map(unique(usable.map(frame => slideRecipeTitle(frame.text)))
+    const slideTitles = unique(usable.map(frame => slideRecipeTitle(frame.text)));
+    // A title-only opening card can name a dish that is not in the built-in dish list.
+    const titleOnly = slideTitles.length ? "" : usable
+      .map((frame, index) => ({ frame, value: parsed[index] }))
+      .find(({ frame, value }) => !value.ingredients.length && !value.steps.length && value.title !== "Untitled recipe"
+        && frame.text.trim() && !frame.text.includes("\n") && frame.text.trim().split(/\s+/).length <= 12)?.value.title || "";
+    const titles = [...new Map(unique(titleOnly ? [...slideTitles, titleOnly] : slideTitles)
       .map(title => [title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), title])).values()];
     // Separate visible dishes need a known spoken section or an explicit window.
     // Without that boundary, do not pool one dish's amounts with another dish's method.

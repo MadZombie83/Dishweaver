@@ -285,7 +285,13 @@ try {
         if (method === 'scanVideo') {
           if (window.mockScanFailure) throw new Error(window.mockScanFailure);
           if (window.mockVideoResult?.cancelled) return {cancelled:true};
-          return {text:window.mockVideoResult?.text || '',covers:window.mockVideoResult?.covers || []};
+          return {
+            text:window.mockVideoResult?.text || '',
+            videoFrames:window.mockVideoResult?.videoFrames || [],
+            videoTextIncomplete:window.mockVideoResult?.videoTextIncomplete === true,
+            videoTextMessage:window.mockVideoResult?.videoTextMessage || '',
+            covers:window.mockVideoResult?.covers || []
+          };
         }
         return {};
       }
@@ -415,7 +421,17 @@ try {
       return canvas.toDataURL('image/jpeg',0.85);
     };
     window.mockVideoCovers=[draw('Frame 1','#8c4725'),draw('Frame 2','#3E5F4A'),draw('Frame 3','#B86A3C')];
-    window.mockVideoResult={text:'Skillet cornbread\nIngredients\n1 cup cornmeal\n1 cup flour\nInstructions\nBake for 25 minutes.',covers:window.mockVideoCovers};
+    window.mockVideoResult={
+      text:'Skillet cornbread\nIngredients\n1 cup cornmeal\n1 cup flour\nInstructions\nBake for 25 minutes.',
+      videoFrames:[
+        {startMs:1000,text:'Skillet cornbread'},
+        {startMs:3000,text:'Ingredients\n1 cup cornmeal\n1 cup flour'},
+        {startMs:6000,text:'pour the batter into the skillet'},
+        {startMs:9000,text:'bake for 25 minutes'},
+        {startMs:12000,text:'Hope you enjoy it Thank you for watching'},
+      ],
+      covers:window.mockVideoCovers
+    };
   });
   await page.setViewportSize({width:412,height:915});
   await page.getByRole('button',{name:'Read video text',exact:true}).click();
@@ -423,6 +439,9 @@ try {
   await page.getByRole('button',{name:'Choose video',exact:true}).click();
   await page.getByRole('heading',{name:'Review your recipe',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='scanVideo').length),1);
+  assert.equal(await page.getByLabel('Recipe name').inputValue(),'Skillet cornbread');
+  assert.equal(await page.getByLabel('Ingredients (one per line)').inputValue(),'1 cup cornmeal\n1 cup flour');
+  assert.equal(await page.getByLabel('Instructions (one step per line)').inputValue(),'pour the batter into the skillet\nbake for 25 minutes');
   assert.equal(await page.getByRole('button',{name:/^Use video frame \d$/}).count(),3);
   assert.equal(await page.locator('.cover-choice img').count(),3);
   assert.equal(await page.getByRole('button',{name:'Use video frame 1',exact:true}).getAttribute('aria-pressed'),'true');
@@ -437,6 +456,9 @@ try {
   await page.getByRole('button',{name:'Save recipe',exact:true}).click();
   await page.getByRole('dialog').getByRole('heading',{name:'Skillet cornbread',exact:true}).waitFor();
   const savedVideo=await page.evaluate(()=>window.mockRecipes.at(-1));
+  assert.equal(savedVideo.title,'Skillet cornbread');
+  assert.deepEqual(savedVideo.ingredients,['1 cup cornmeal','1 cup flour']);
+  assert.deepEqual(savedVideo.steps,['pour the batter into the skillet','bake for 25 minutes']);
   assert.equal(savedVideo.image,videoCovers[1]);
   assert.equal(savedVideo.coverChoices,undefined);
   assert.equal(savedVideo.coverIndex,undefined);

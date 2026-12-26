@@ -2,12 +2,21 @@ import type { Draft, SlideText } from "./recipe";
 import { missingIngredientsWarning, missingStepsWarning, groupedIngredientsWarning, ingredientAmountsWarning, isGroupedIngredient } from "./recipe-warnings.ts";
 
 const quantity = /^(?:\d+(?:[.,/]\d+)?(?:\s+\d+\/\d+)?[\u00bc\u00bd\u00be\u2153\u2154\u215b]?|[\u00bc\u00bd\u00be\u2153\u2154\u215b])(?:\s*[-\u2013]\s*\d+(?:[.,/]\d+)?)?\s*-?\s*(?:\([^)]{1,80}\)\s*)?(?:g\b|kg\b|ml\b|l\b|oz\b|cups?\b|tbsp\b|tsp\b|pounds?\b|lb\b|tablespoons?\b|teaspoons?\b|cloves?\b|[a-z])/i;
+// Verbs that start a step even inside an explicit Ingredients list.
 const verbs = "cook|boil|heat|add|stir|mix|combine|whisk|bake|roast|fry|saute|saut\u00e9|chop|dice|slice|toss|pour|blend|season|serve|drain|warm|place|preheat|let|cover|simmer|marinate|fold|spread|melt|garnish|transfer|reserve|spray|dot|allow|air fry";
-const action = new RegExp(String.raw`^(?:first[, ]+)?(?:${verbs})\b|^(?:start|begin) by\b`, "i");
+// Preparation verbs that also read as step starts in a heading-less frame.
+const preparationVerbs = "shape|divide|scoop|drop|press|sprinkle|drizzle|arrange|microwave|grill|steam|knead";
+// Caption verbs that are trusted only outside an explicit Ingredients list, so lines such as
+// "Cut green beans, drained" and "1 lb beef, cut into cubes" stay in an Ingredients list.
+const captionVerbs = "cut|put|make|roll|brush|start|begin|braid|twist|grate|peel|mash|beat|whip|thaw|fill|grease|score|prick|decorate|dust|trim";
+const actionLead = String.raw`(?:(?:first|then|next|now|after that|afterwards|finally)[,\s]+)*`;
+const action = new RegExp(String.raw`^${actionLead}(?:${verbs}|${preparationVerbs}|${captionVerbs})\b`, "i");
+const stepFromIngredients = new RegExp(String.raw`^(?:first[, ]+)?(?:${verbs})\b|^(?:start|begin) by\b`, "i");
 // Verbs that can open a sentence inside an ingredient line ("chips Roll in sugar").
+// Keep the caption-only verbs out, so "1 lb beef, cut into cubes" stays whole.
 const methodVerb = new RegExp(String.raw`^(?:${verbs}|roll|rest|chill|cool|refrigerate|freeze|shape|divide|scoop|drop|press|brush|sprinkle|drizzle|arrange|microwave|grill|steam|knead|start|begin)\b`, "i");
 // Closing calls to action that share a line with the last instruction ("For the full recipe...").
-const promo = /^(?:for (?:the )?full|full (?:written )?recipe|recipe (?:is )?(?:on|in|below|at)|link in (?:bio|the)|check (?:out|my)|follow (?:me|for)|subscribe|save (?:this|it)|comment|tag (?:me|a)|share|google|search)\b/i;
+const promo = /^(?:for (?:the )?full|full (?:written )?recipe|recipe (?:is )?(?:on|in|below|at)|link in (?:bio|the)|check (?:out|my)|follow (?:me|for)|subscribe|save (?:this|it)|comment|tag (?:me|a)|share|google|search|please (?:watch|subscribe|like|share|comment|follow|check)|watch (?:my|our|the) (?:other )?videos?|hope you (?:enjoy|like)|thanks? (?:you )?for watching|i recommend (?:it|this)|this (?:recipe|video|dish) is (?:wonderful|great|amazing|delicious|so good)|don'?t forget to|like and subscribe|see you (?:next|in the))\b/i;
 const stepWords = "instructions|directions|method|steps|preparation|procedure";
 const ingredientsHeading = /^(ingredients|you(?:'|\u2019)ll need|what you need)\s*:?$/i;
 const stepsHeading = new RegExp(String.raw`^(?:${stepWords})\s*:?$`, "i");
@@ -135,9 +144,12 @@ export function extractCaption(text: string, metadata: Partial<Draft> = {}): Dra
     if (ingredientsHeading.test(line)) { section = "ingredients"; firstHeading = Math.min(firstHeading, index); continue; }
     if (stepsHeading.test(line)) { section = "steps"; firstHeading = Math.min(firstHeading, index); continue; }
     if (/^(notes?|tips?|nutrition|follow|subscribe)\b/i.test(line)) { section = "other"; continue; }
+    if (promo.test(line)) continue;
     if (/^(serves?|servings?|total time|prep time|cook time)\s*:?\s*\d/i.test(line) || /^#/.test(line) || /^https?:/.test(line)) continue;
     // A bare verb (like a wrapped "Bake" at the end of a title) is not an instruction.
-    if (section === "steps" || (action.test(line) && /\s/.test(line))) {
+    const startsStep = action.test(line) && /\s/.test(line)
+      && (section !== "ingredients" || stepFromIngredients.test(line));
+    if (section === "steps" || startsStep) {
       section = "steps";
       steps.push(...cookingSentences(line));
     }
@@ -150,7 +162,7 @@ export function extractCaption(text: string, metadata: Partial<Draft> = {}): Dra
     }
   }
   // Only lines above the first section heading can name the dish; a step can start with any verb.
-  const titleLine = lines.slice(0, firstHeading).find(line => !/^(serves?|servings?|total time|prep time|cook time|\d|#)/i.test(line) && !action.test(line) && !ingredients.includes(line));
+  const titleLine = lines.slice(0, firstHeading).find(line => !promo.test(line) && !/^(serves?|servings?|total time|prep time|cook time|\d|#)/i.test(line) && !action.test(line) && !ingredients.includes(line));
   const servings = clean.match(/(?:serves?|servings?)\s*:?\s*(\d+(?:\s*[-\u2013]\s*\d+)?)/i)?.[1] || "";
   const time = recipeTime(clean, steps);
   const warnings: string[] = [];

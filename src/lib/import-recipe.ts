@@ -11,6 +11,7 @@ import { publicTikTokCaption, publicTikTokSlides } from "./tiktok";
 import { analyzeIncompleteDraft } from "./on-device-ai";
 import { readSourceAudio, tikTokDownloadFromHtml, type ImportStage } from "./source-media";
 import { mediaRefusedWarning } from "./recipe-warnings";
+import { mergeVideoEvidence, type VideoEvidence, type VideoFrameText } from "./video-evidence";
 
 /** A social or video page's own text; website pages are read by pageDrafts instead. */
 export function draftFromHtml(html: string, url: string): Draft {
@@ -149,11 +150,19 @@ export async function scanVideo(url: string): Promise<Draft | null> {
   if (url.trim()) parseRecipeUrl(url.trim());
   const result = await LocalCookbook.scanVideo();
   if (result.cancelled) return null;
-  return analyzeIncompleteDraft(draftFromVideoText(result.text, url, result.covers || []));
+  return analyzeIncompleteDraft(draftFromVideoText(result.text, url, result.covers || [], {
+    videoFrames: result.videoFrames, videoTextIncomplete: result.videoTextIncomplete, videoTextMessage: result.videoTextMessage,
+  }));
 }
-export function draftFromVideoText(text: string, url = "", covers: readonly unknown[] = []): Draft {
+export function draftFromVideoText(text: string, url = "", covers: readonly unknown[] = [], evidence: VideoEvidence = {}): Draft {
   const source = url.trim() ? parseRecipeUrl(url.trim()) : undefined;
-  const draft = extractCaption(text, source ? { sourceUrl: source.url, platform: source.platform } : {});
+  const metadata = source ? { sourceUrl: source.url, platform: source.platform } : {};
+  const frames: VideoFrameText[] = (Array.isArray(evidence.videoFrames) ? evidence.videoFrames : [])
+    .filter(frame => frame && Number.isFinite(frame.startMs) && frame.startMs >= 0 && typeof frame.text === "string");
+  // Each timed frame keeps its own headings, so an ingredients card cannot turn later captions into ingredients.
+  const draft = frames.some(frame => frame.text.trim())
+    ? mergeVideoEvidence(extractCaption("", metadata), { ...evidence, videoFrames: frames })
+    : extractCaption(text, metadata);
   const coverChoices = readCoverChoices(covers);
   if (coverChoices.length) { draft.coverChoices = coverChoices; draft.coverIndex = 0; draft.image = coverChoices[0]; }
   draft.method = "on-device video text recognition";
