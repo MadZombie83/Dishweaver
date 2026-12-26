@@ -4,21 +4,24 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Get started
 
-1. Download the APK from the [0.2.14 preview](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). Most people do not need to build source code.
-2. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
-3. Back up your recipes before updating. The app stores them in a local database on the phone.
+1. The [latest published preview is 0.2.14](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.14-preview). The **0.2.15-preview APK is built and verified**, with its GitHub upload pending; see [the build notes](docs/RELEASE-0.2.15-preview.md). The expanded help and Basic speech download button described below require 0.2.15. Most people do not need to build source code.
+2. Back up your recipes before updating. The app stores them in a local database on the phone.
+3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
 4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.
 5. For a saved video, use **Read video text**. After the scan, choose a recipe photo from three frames; frames with less on-screen text come first.
 
 ## Phone AI (optional)
 
-Phone AI uses Android's on-device Gemini Nano to help split a run-together ingredient list. It is off until you turn it on, and recipe text stays on the phone.
+Phone AI uses on-device Gemini Nano to analyze source-supported recipe text and split run-together ingredient lists. It is off until you turn it on. **The APK does not include Nano's model data. Download it before use unless Phone AI already says Installed and ready.**
 
 1. Tap the chip icon (**Phone AI settings**) in the top bar.
-2. Tap **Check again**. If the model is downloadable, tap **Download model** and keep Dishweaver open. The download may be large; Wi-Fi is recommended. Android and Google AICore may need updates first.
-3. When the status says **Ready**, tap **Run device test**, then turn on **Automatic analysis**.
+2. The dialog checks readiness when opened; **Check again** refreshes it. If **Model download needed** is shown, tap **Download model** under **Gemini Nano download** and keep Dishweaver open. Wi-Fi is recommended; allow enough storage.
+3. Wait for **Installed and ready**. A 100% download can still be preparing. If already ready, skip the download.
+4. **Run device test** is recommended. Then turn on **Automatic analysis** separately; downloading or testing does not turn it on.
 
-If Phone AI is not available on your phone, imports still work without it. The same dialog has a separate **Speech recognition** section for the on-phone speech model. Transcribing a post's own audio asks Android for audio access because Google's speech engine requires it for a file. Dishweaver never records from the microphone.
+See the [complete Phone AI guide](docs/PHONE-AI-SETUP.md), including separate Advanced/Basic speech setup. The expanded help and Basic download control are included in 0.2.15-preview. Caption parsing, bundled OCR and saved recipes work without Nano. Nano support depends on the phone's Android/AICore configuration, not just the app's Android 8 minimum. No Developer options, USB debugging, Gemini assistant app or API key is required.
+
+Speech readiness is checked separately in **Speech recognition → Check speech**. Transcribing a post's own audio may ask Android for audio access; the tested Galaxy required it even for file input. Dishweaver never records from the microphone. Downloading Nano cannot unlock blocked video/audio. New online imports and missing models require internet even though AI processing is local; see [data and network use](README.md#data-and-network-use).
 
 ## Android permissions
 

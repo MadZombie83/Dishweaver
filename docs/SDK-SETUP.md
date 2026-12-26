@@ -1,5 +1,9 @@
 # Android SDK setup
 
+These are **computer build tools**, not the phone's Nano model download. End users
+follow [Phone AI setup](PHONE-AI-SETUP.md) in Dishweaver; Android Studio and USB
+debugging are not required to download a supported model and enable analysis.
+
 Dishweaver builds an Android app with Capacitor. It does not produce a separate desktop or web release. You need Node.js, npm, JDK 21, Android SDK Platform 36, Android SDK Build-Tools 35.0.0 and Android SDK Platform-Tools.
 
 Read Google's terms and answer license prompts yourself. This project does not automate acceptance.

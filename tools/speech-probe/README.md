@@ -1,5 +1,10 @@
 # Dishweaver Speech Test
 
+This is a development diagnostic, not the user setup flow for Nano. Follow
+[Phone AI setup](../../docs/PHONE-AI-SETUP.md) in the main app to download missing
+model data and enable Automatic analysis. Speech status/tests do not establish
+Nano recipe-analysis readiness. Normal user setup does not need USB debugging.
+
 An isolated diagnostic in the canonical source tree. Package
 `app.reelcipe.speechprobe`, version `0.0.1-probe` / code 1. Installs beside
 Dishweaver, has no cookbook/database access and does not change the production

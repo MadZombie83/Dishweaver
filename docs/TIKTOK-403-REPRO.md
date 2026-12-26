@@ -2,6 +2,10 @@
 
 > Historical reproduction note from 0.1.8 / code 9. It does not describe the current Android app. See [README.md](../README.md) and [SUPPORT.md](../SUPPORT.md) for current behavior.
 
+Downloading Nano cannot resolve an HTTP 403 or make unavailable media accessible.
+For model downloads and the separate recipe-analysis opt-in, see
+[Phone AI setup](PHONE-AI-SETUP.md).
+
 User-reported link: https://www.tiktok.com/t/ZPNRdMhkS/
 
 The user is testing the latest build. The current local source and build record

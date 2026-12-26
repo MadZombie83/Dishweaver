@@ -1,6 +1,10 @@
 # Reelcipe: Automatic Shared-Link Imports With Local Transcription
 
-> Historical planning brief from the 0.1.x series. Dishweaver is now an Android-only app; see [README.md](../README.md) for the current 0.2.14 preview and setup.
+> Historical planning brief from the 0.1.x series. Dishweaver is now an Android-only app; see [README.md](../README.md) for the current 0.2.15 preview and setup.
+
+Current model downloads and the separate Nano/speech readiness controls are
+explained in [Phone AI setup](PHONE-AI-SETUP.md). A speech diagnostic pass is not
+proof of Nano recipe-analysis readiness or of access to a particular video.
 
 ## Current continuation: source-only 0.1.43
 

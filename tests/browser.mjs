@@ -228,6 +228,7 @@ try {
     window.mockPostResult = {text:'',method:'caption',cancelled:true};
     window.mockPostFailure = '';
     window.mockAiStatus = {status:'downloadable',device:'Samsung Galaxy S26+ (test double)',model:'Gemini Nano'};
+    window.mockSpeechStatus = {advanced:'unavailable',basic:'downloadable'};
     window.mockAiFailure = '';
     window.mockAiJson = JSON.stringify({title:'Egg toast',servings:'',time:'2 minutes',ingredients:['1 egg','1 slice bread'],steps:['Cook the egg for 2 minutes.','Put the egg on the bread.']});
     window.mockAiDownloadFailure = '';
@@ -239,7 +240,7 @@ try {
     window.mockSource = {html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};
     window.Capacitor = {
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','speechStatus','downloadSpeech','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]}
       ],
       nativeCallback:(plugin,method,options,callback)=>{
@@ -256,6 +257,8 @@ try {
         if (method === 'fccSignOut') {window.mockFccStatus={configured:true,connected:false,baseUrl:window.mockFccStatus.baseUrl};return window.mockFccStatus;}
         if (method === 'fccUpload') {window.mockFccUploads.push(JSON.parse(options.recipe));return {ok:true,status:201,id:`fcc-${window.mockFccUploads.length}`};}
         if (method === 'aiStatus') {if(window.mockAiFailure)throw new Error(window.mockAiFailure);return window.mockAiStatus;}
+        if (method === 'speechStatus') {const mode=options.mode===0?'advanced':'basic';return {mode,status:window.mockSpeechStatus[mode]};}
+        if (method === 'downloadSpeech') {const mode=options.mode===0?'advanced':'basic';window.mockSpeechStatus[mode]='available';return {mode,status:'available'};}
         if (method === 'analyzeRecipe') {if(window.mockAiFailure)throw new Error(window.mockAiFailure);return {json:window.mockAiJson};}
         if (method === 'downloadAi') {
           if(window.mockAiDownloadFailure)throw new Error(window.mockAiDownloadFailure);
@@ -530,15 +533,30 @@ try {
   assert.equal(await page.getByText(/Recipe \d of \d/).count(),0);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='analyzeRecipe').length),0);
+  await page.getByRole('button',{name:'Help and about',exact:true}).click();
+  const helpSetup=await page.locator('.phone-ai-setup-steps').innerText();
+  assert.match(helpSetup,/Installing Dishweaver does not install Gemini Nano/);
+  assert.equal(await page.locator('.phone-ai-setup-steps ol li').count(),5);
+  await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Phone AI settings',exact:true}).click();
-  await page.getByText('Model download needed',{exact:true}).waitFor();
+  await page.getByRole('status').getByText('Model download needed',{exact:true}).waitFor();
+  await page.getByText('Step-by-step: download and enable Gemini Nano',{exact:true}).click();
+  assert.equal(await page.locator('.phone-ai-setup-steps').innerText(),helpSetup);
   await page.setViewportSize({width:320,height:700});
   assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
   assert.equal(await page.locator('.topbar').evaluate(header=>header.scrollWidth<=header.clientWidth),true);
+  await page.screenshot({path:join(output,'android-ai-setup-guide-mobile.png'),animations:'disabled'});
+  await page.getByText('Step-by-step: download and enable Gemini Nano',{exact:true}).click();
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isChecked(),false);
   assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isDisabled(),true);
   assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='downloadAi').length),0);
+  // A Basic speech download does not download Nano or enable its analysis preference.
+  await page.getByRole('button',{name:'Download basic speech model',exact:true}).click();
+  await page.getByText('Advanced: unavailable / Basic: available',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='downloadSpeech').at(-1).options.mode),1);
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='downloadAi').length),0);
+  assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isDisabled(),true);
   await page.evaluate(()=>{window.mockAiStatus.status='unavailable';});
   await page.getByRole('button',{name:'Check again',exact:true}).click();
   await page.getByText('Not available on this device',{exact:true}).waitFor();
@@ -548,7 +566,7 @@ try {
   await page.getByRole('alert').getByText(/Update Android/).waitFor();
   await page.evaluate(()=>{window.mockAiFailure='';window.mockAiStatus.status='downloadable';window.mockAiDownloadFailure='Free some phone storage before downloading the AI model.';});
   await page.getByRole('button',{name:'Check again',exact:true}).click();
-  await page.getByText('Model download needed',{exact:true}).waitFor();
+  await page.getByRole('status').getByText('Model download needed',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Download model',exact:true}).click();
   await page.getByRole('alert').getByText(/Free some phone storage/).waitFor();
   await page.getByText('Download failed',{exact:true}).waitFor();
@@ -584,9 +602,20 @@ try {
   assert.equal(await page.getByRole('button',{name:'Run device test',exact:true}).count(),0);
   await page.evaluate(()=>{window.mockPendingAi.resolve();window.mockPendingAi=null;});
   await page.getByText('Ready',{exact:true}).waitFor();
-  await page.getByText('Installed and ready',{exact:true}).waitFor();
+  await page.getByRole('region',{name:'Gemini Nano download',exact:true}).getByText('Installed and ready',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isChecked(),false);
+  assert.equal(await page.getByRole('button',{name:'Download model',exact:true}).count(),0);
+  // Nano is ready even while Advanced speech still needs its own download.
+  await page.evaluate(()=>{window.mockSpeechStatus={advanced:'downloadable',basic:'unavailable'};});
+  await page.getByRole('button',{name:'Check speech',exact:true}).click();
+  assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isDisabled(),false);
+  await page.getByRole('button',{name:'Download advanced speech model',exact:true}).click();
+  await page.getByText('Advanced: available / Basic: unavailable',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='downloadSpeech').at(-1).options.mode),0);
+  assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isChecked(),false);
   await page.getByRole('button',{name:'Run device test',exact:true}).click();
   await page.getByText('Device test passed',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('switch',{name:'Automatic analysis'}).isChecked(),false);
   await page.getByRole('switch',{name:'Automatic analysis'}).check();
   assert.equal(await page.evaluate(()=>localStorage.getItem('reelcipe-phone-ai')),'enabled');
   assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
@@ -655,7 +684,7 @@ try {
   const beforePoll=await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='aiStatus').length);
   await page.evaluate(()=>{window.mockAiStatus.status='available';});
   await page.clock.fastForward(5100);
-  await page.getByText('Installed and ready',{exact:true}).waitFor();
+  await page.getByRole('region',{name:'Gemini Nano download',exact:true}).getByText('Installed and ready',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='aiStatus').length),beforePoll+1);
   await page.keyboard.press('Escape');
   const afterClose=await page.evaluate(()=>window.mockNativeCalls.filter(call=>call.method==='aiStatus').length);

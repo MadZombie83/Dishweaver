@@ -1,5 +1,10 @@
 # Galaxy speech diagnostic — November 18, 2026
 
+These historical speech results do not establish Nano Prompt readiness or recipe
+accuracy. Use [Phone AI setup](../../docs/PHONE-AI-SETUP.md) for current model
+downloads and enablement. USB debugging was used for development diagnostics,
+not as a requirement for normal user setup.
+
 Actual USB-connected user phone, not an emulator. Package tested first:
 `app.reelcipe.speechprobe`, `0.0.1-probe` / code 1, SHA-256
 `F4E0A84360D79AE446D60DEEDC604957E8CF37F7A7049513BB6D8A9060299883`.
