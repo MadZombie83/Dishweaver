@@ -1,6 +1,6 @@
 # Shared-link access gate — November 18, 2026
 
-> Historical research note from the 0.1.x series. It does not describe the current Android app. See [README.md](../README.md) for the current 0.2.14 preview.
+> Historical research note from the 0.1.x series. It does not describe the current Android app. See [README.md](../README.md) for the current 0.2.15 preview.
 
 For current model downloads and enablement, use [Phone AI setup](PHONE-AI-SETUP.md).
 Downloading Nano does not remove a media-access blocker. The speech results below

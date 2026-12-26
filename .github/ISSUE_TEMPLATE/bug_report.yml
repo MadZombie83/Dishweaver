@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Dishweaver version
-      placeholder: The version shown on the GitHub release you installed, for example 0.2.14-preview
+      placeholder: The version shown on the GitHub release you installed, for example 0.2.15-preview
     validations:
       required: true
   - type: input

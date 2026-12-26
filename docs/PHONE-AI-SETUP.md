@@ -26,8 +26,8 @@ downloaded before Nano recipe analysis can run. If Phone AI already says
 
 The in-app **Help & about → Help → Phone AI** section and the expandable
 **Step-by-step: download and enable Gemini Nano** guide in Phone AI use the same
-setup steps in source. The published 0.2.14-preview APK predates these expanded
-help instructions; installing that APK does not include later source changes.
+setup steps, bundled in the 0.2.15-preview APK. The older 0.2.14-preview APK
+predates the expanded help; update to see it in the app.
 
 No Developer options, USB debugging, Gemini assistant app installation, Galaxy AI
 switch or API key is required by Dishweaver's setup flow. **Automatic analysis**
@@ -41,9 +41,9 @@ cannot run Android Nano.
 Nano **Ready** does not prove speech **available**. In **Speech recognition**, use
 **Check speech** to check Advanced and Basic independently. If needed, tap
 **Download advanced speech model** or **Download basic speech model** when offered,
-then check for that mode's `available` status. The expanded Basic button is a later
-source change; the published preview offers the Advanced download as **Download
-speech model**. Advanced is preferred when ready; Basic is the fallback. One ready
+then check for that mode's `available` status. Both buttons are included in
+0.2.15-preview. The older 0.2.14-preview had only **Download speech model** for
+Advanced. Advanced is preferred when ready; Basic is the fallback. One ready
 mode is sufficient; downloading both is not required.
 
 These are separate SDK readiness controls, not a guarantee that the engines never
@@ -90,10 +90,11 @@ are separate from local inference. See [data and network use](../README.md#data-
 ## References and validation
 
 Setup was checked against `on-device-ai-settings.tsx`, `phone-ai-setup-steps.tsx`,
-`on-device-ai.ts`, `OnDeviceRecipeAi.java` and `SpeechBridge.kt` in the 0.2.14 source.
+`on-device-ai.ts`, `OnDeviceRecipeAi.java` and `SpeechBridge.kt` in the 0.2.15 source.
 Browser checks simulate native statuses/downloads; they do not establish real
-phone inference or model-download success. No APK or SDK upgrade is part of this
-help change.
+phone inference or model-download success. APK build and bundled-asset checks are
+recorded in [the 0.2.15 release notes](RELEASE-0.2.15-preview.md). SDK versions
+are unchanged.
 
 Google documents [AICore and device support](https://developers.google.com/ml-kit/genai),
 the [Nano status/download lifecycle](https://developers.google.com/ml-kit/genai/prompt/android/get-started),
