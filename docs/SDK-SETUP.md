@@ -1,62 +1,59 @@
-# Android SDK setup on Windows
+# Android SDK setup
 
-These steps are for the human operating this computer. Read Google's terms and
-answer the license prompts yourself. This project does not automate acceptance.
+Dishweaver builds an Android app with Capacitor. It does not produce a separate desktop or web release. You need Node.js, npm, JDK 21, Android SDK Platform 36, Android SDK Build-Tools 35.0.0 and Android SDK Platform-Tools.
 
-## Use the Android Studio EXE you downloaded
+Read Google's terms and answer license prompts yourself. This project does not automate acceptance.
 
-The file `android-studio-rabbit1-windows.exe` in Downloads is the Windows Android
-Studio installer. It is a valid alternative to the command-line tools ZIP below;
-you do not need to download that ZIP as well.
+## Install the SDK
 
-1. Double-click the EXE and follow the installation prompts.
-2. Launch Android Studio after installation and finish its Setup Wizard. Allow
-   it to download the Android SDK components. Review any license prompts and
-   accept them yourself only if you agree.
-3. No emulator or virtual phone is needed for this project's APK build; testing
-   will use your Galaxy. Skip optional virtual-device components when offered.
-4. Tell Codex when setup has finished. It can check the installed SDK location
-   and whether the app's required packages are available. If packages are missing,
-   use Android Studio's SDK Manager to install Android SDK Platform 36, Android SDK
-   Build-Tools 35.0.0, and Android SDK Platform-Tools. Use "Show Package Details"
-   in the SDK Tools tab to select Build-Tools 35.0.0 if needed.
+### Android Studio
 
-Reference: [Google's Windows installation guide](https://developer.android.com/studio/install).
+1. Download Android Studio from the [official Android Studio page](https://developer.android.com/studio).
+2. Install it and open the SDK Manager.
+3. In **SDK Platforms**, install **Android SDK Platform 36** (Android 16).
+4. In **SDK Tools**, enable **Show Package Details** and install **Android SDK Build-Tools 35.0.0**, **Android SDK Platform-Tools** and the command-line tools.
+5. No emulator is needed for the APK build. Test on an Android phone or use the browser checks.
 
-## Alternative: Command-line tools ZIP
+### Command-line tools
 
-Use this route only if you prefer the smaller command-line tools instead of
-Android Studio. The EXE route above does not require these ZIP extraction steps.
+Download the command-line tools from the [official Android Studio downloads page](https://developer.android.com/studio#command-tools). Extract the `cmdline-tools` folder under an Android SDK folder so the tools are at `cmdline-tools/latest/bin/`.
 
-1. Download the **Windows command-line tools** from the
-   [official Android Studio downloads page](https://developer.android.com/studio#command-tools).
-   Review the terms before checking the acceptance box and downloading.
-2. Tell Codex the downloaded ZIP's location. It can arrange the extracted folder
-   inside the workspace's `work/android-sdk` directory. The resulting structure
-   should contain `cmdline-tools/latest/bin/sdkmanager.bat`.
-3. In an interactive PowerShell terminal, set `$sdk` to that SDK folder. Review
-   and answer any license prompts personally when running the following commands:
+Linux or macOS:
 
-```powershell
-$sdk = 'C:\path\to\android-sdk'
-& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "--sdk_root=$sdk" --licenses
-& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "--sdk_root=$sdk" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export JAVA_HOME="/path/to/jdk-21"
+export ANDROID_USER_HOME="$HOME/.android"
+SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+"$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+"$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 ```
 
-No emulator is needed for an APK build. The computer already has JDK 21; SDK and
-Gradle downloads still need network access. Gradle may request an additional SDK
-package or license; stop and personally review any new terms.
-
-The command-line tools route remains documented by Google, although the newer
-Android CLI is now recommended in its documentation. Android Studio's SDK
-Manager is also supported. Use the installed tool rather than mixing layouts.
-References: [sdkmanager](https://developer.android.com/tools/sdkmanager),
-[AGP 8.13 compatibility](https://developer.android.com/build/releases/agp-8-13-0-release-notes).
-
-Once SDK setup is complete, return to this project's folder and run:
+Windows PowerShell:
 
 ```powershell
-.\build-apk.ps1 -SdkPath $sdk
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
+$env:ANDROID_USER_HOME = "$env:USERPROFILE\.android"
+$sdkmanager = "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat"
+& $sdkmanager "--sdk_root=$env:ANDROID_HOME" --licenses
+& $sdkmanager "--sdk_root=$env:ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 ```
 
-The resulting APK is a locally signed **test build**, not a public release.
+Run the `--licenses` command first and accept only terms you agree to.
+
+## Build and test
+
+```bash
+npm ci
+npm test
+npm run build
+npx cap sync android
+./android/gradlew -p android :app:testDebugUnitTest :app:assembleDebug
+```
+
+On Windows, use `.\android\gradlew.bat` instead of `./android/gradlew`.
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it over the existing app with `adb install -r`. Browser checks need local Chrome: `npm run test:browser:all`.
+
+The debug build uses the existing key at `work/android-build/debug.keystore`, or the path in `REELCIPE_DEBUG_KEYSTORE`. Keep that key so future builds can update the installed app. Do not create a replacement key, uninstall the app or clear its data to update.

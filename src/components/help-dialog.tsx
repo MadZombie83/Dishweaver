@@ -36,7 +36,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>A post with no written recipe can be read from its own audio or its printed text, when the source offers that.</li>
             <li>Already have the words? Use <strong>Add recipe</strong> for a caption or transcript.</li>
             <li>Have a photo? Use <strong>Read recipe image</strong> for up to six photos or screenshots.</li>
-            <li>Have a video? Use <strong>Read video text</strong> for up to five minutes of on-screen text. After the scan, choose a recipe photo from three frames.</li>
+            <li>Have a video? Use <strong>Read video text</strong> for up to five minutes of on-screen text. After the scan, choose a recipe photo from three frames; frames with less text come first.</li>
             <li>A page that lists several recipes opens a chooser; pick the one you want.</li>
           </ul>
         </section>
@@ -92,7 +92,13 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
 
         {nativeApp ? <section className="help-section">
           <h3>Phone AI</h3>
-          <p>Optional, and off until you turn it on. Once Android has downloaded Gemini Nano, Dishweaver can use it on this phone to split a run-together ingredient list. Nothing is sent anywhere.</p>
+          <p>Optional, and off until you turn it on. Dishweaver can use Gemini Nano on this phone to split a run-together ingredient list. Nothing is sent anywhere.</p>
+          <ul>
+            <li>Tap the chip icon (<strong>Phone AI settings</strong>) in the top bar.</li>
+            <li>Tap <strong>Check again</strong>. If the model is downloadable, tap <strong>Download model</strong> and keep Dishweaver open. A large download may need Wi-Fi, and some phones need Android and Google AICore updates first.</li>
+            <li>When the status says <strong>Ready</strong>, tap <strong>Run device test</strong>, then turn on <strong>Automatic analysis</strong>.</li>
+            <li>If Gemini Nano is not available on this phone, imports still work without Phone AI. No cloud service is used.</li>
+          </ul>
         </section> : null}
 
         <section className="help-section">
@@ -101,6 +107,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>A link that needs a login, or a private post, can&apos;t be read. Paste its caption with <strong>Add recipe</strong> instead.</li>
             <li>A post&apos;s audio may be refused even when its caption works; the rest of the recipe still imports.</li>
             <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. Dishweaver never records from the microphone.</li>
+            <li>The Family Command Center QR scanner may ask for camera access. You can deny it and type the pairing code instead.</li>
             <li>Saved entries Dishweaver can&apos;t read are hidden behind a notice. <strong>Review and delete</strong> clears only those.</li>
           </ul>
         </section>
@@ -112,6 +119,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
           <p>Dishweaver (formerly Reelcipe) turns a link, a photo, a video or a pasted caption into a recipe you can cook from, and keeps it in a cookbook on this phone.</p>
           <dl className="about-facts">
             <dt>Version</dt><dd>{__APP_VERSION__}</dd>
+            <dt>Platform</dt><dd>Android only</dd>
             <dt>Package</dt><dd>app.reelcipe.cookbook</dd>
             <dt>Recipes</dt><dd>Stored on this device</dd>
             <dt>Account</dt><dd>Not required</dd>

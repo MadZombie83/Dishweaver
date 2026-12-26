@@ -3,7 +3,7 @@ Copyright (c) 2026 Chezburber Studios. All rights reserved except as granted bel
 
 1. Scope
 This license covers Dishweaver-original code and materials supplied by Chezburber
-Studios, including the Android app and the web source. It is not an open-source
+Studios, including the Android app and the web interface source bundled in it. It is not an open-source
 license. Third-party components, provider content, recipe content, creator videos
 and captions, and third-party trademarks are excluded and remain under their own
 terms.

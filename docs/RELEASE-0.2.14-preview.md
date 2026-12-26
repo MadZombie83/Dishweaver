@@ -1,6 +1,6 @@
 # Dishweaver 0.2.14-preview — release notes
 
-Dishweaver 0.2.14-preview is the second public preview. It is an Android cookbook app that imports recipes from TikTok, Instagram and Facebook posts, screenshots, images and videos.
+Dishweaver 0.2.14-preview is the second public preview. It is an Android-only cookbook app that imports recipes from TikTok, Instagram and Facebook posts, screenshots, images and videos.
 
 ## Downloads
 

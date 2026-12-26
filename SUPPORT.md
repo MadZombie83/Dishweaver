@@ -1,6 +1,6 @@
 # Dishweaver support
 
-Dishweaver is free to use and is currently a public preview. Support is provided by Chezburber Studios as available; there is no guaranteed response time.
+Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPhone/iOS, Windows, macOS or web app release. Dishweaver is free to use and is currently a public preview. Support is provided by Chezburber Studios as available; there is no guaranteed response time.
 
 ## Get started
 
@@ -8,6 +8,26 @@ Dishweaver is free to use and is currently a public preview. Support is provided
 2. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
 3. Back up your recipes before updating. The app stores them in a local database on the phone.
 4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.
+5. For a saved video, use **Read video text**. After the scan, choose a recipe photo from three frames; frames with less on-screen text come first.
+
+## Phone AI (optional)
+
+Phone AI uses Android's on-device Gemini Nano to help split a run-together ingredient list. It is off until you turn it on, and recipe text stays on the phone.
+
+1. Tap the chip icon (**Phone AI settings**) in the top bar.
+2. Tap **Check again**. If the model is downloadable, tap **Download model** and keep Dishweaver open. The download may be large; Wi-Fi is recommended. Android and Google AICore may need updates first.
+3. When the status says **Ready**, tap **Run device test**, then turn on **Automatic analysis**.
+
+If Phone AI is not available on your phone, imports still work without it. The same dialog has a separate **Speech recognition** section for the on-phone speech model. Transcribing a post's own audio asks Android for audio access because Google's speech engine requires it for a file. Dishweaver never records from the microphone.
+
+## Android permissions
+
+- **Internet**: used for imports, requested model downloads and optional Family Command Center sync.
+- **Audio access**: requested only when speech transcription is used on a post's own audio. The app does not record from the microphone.
+- **Camera**: optional; used only for the Family Command Center QR scanner. You can deny it and type the pairing code instead.
+- **Vibrate**: used for cook timers; Android does not show a prompt for it.
+
+No account, contacts, location or storage permission is needed.
 
 ## Importing TikTok recipes
 

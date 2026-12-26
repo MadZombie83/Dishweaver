@@ -4,12 +4,12 @@ title: "[Bug]: "
 body:
   - type: markdown
     attributes:
-      value: "For setup questions, use Discussions. For security problems, see SECURITY.md. Never include passwords, tokens, private links, private recipe data, database backups or complete logs."
+      value: "Dishweaver is currently an Android-only app. For setup questions, use Discussions. For security problems, see SECURITY.md. Never include passwords, tokens, private links, private recipe data, database backups or complete logs."
   - type: input
     id: version
     attributes:
       label: Dishweaver version
-      placeholder: The version shown on the GitHub release you installed, for example 0.2.13-preview
+      placeholder: The version shown on the GitHub release you installed, for example 0.2.14-preview
     validations:
       required: true
   - type: input

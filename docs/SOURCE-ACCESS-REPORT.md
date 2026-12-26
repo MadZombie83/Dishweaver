@@ -1,5 +1,7 @@
 # Shared-link access gate — November 18, 2026
 
+> Historical research note from the 0.1.x series. It does not describe the current Android app. See [README.md](../README.md) for the current 0.2.14 preview.
+
 Automatic imports remain the approved objective. At the time of this probe the gate
 was **not passed** and the app was 0.1.7 / code 8. The TikTok half changed in
 0.1.11 / code 12 after the owner authorized the page-session route; see
@@ -106,7 +108,7 @@ public result classes inspected expose text, audio levels, completion and errors
 but no executed-model identity. Keep that limitation in device reports rather
 than declaring Advanced/Gemini inference from a selected radio button.
 
-See [tools/speech-probe/README.md](tools/speech-probe/README.md) for the phone
+See [tools/speech-probe/README.md](../tools/speech-probe/README.md) for the phone
 diagnostic and its exact scope. The S26+ was subsequently connected: Advanced
 downloaded with user approval (SDK total 60,313,253 bytes), then both preferences
 reported AVAILABLE. Both file tests in the no-permission APK failed with

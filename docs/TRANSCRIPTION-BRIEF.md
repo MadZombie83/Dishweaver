@@ -1,5 +1,7 @@
 # Reelcipe: Automatic Shared-Link Imports With Local Transcription
 
+> Historical planning brief from the 0.1.x series. Dishweaver is now an Android-only app; see [README.md](../README.md) for the current 0.2.14 preview and setup.
+
 ## Current continuation: source-only 0.1.43
 
 Owner direction, November 26: Codex edits/tests/packages source and Freebuff builds
