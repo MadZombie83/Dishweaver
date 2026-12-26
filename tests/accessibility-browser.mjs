@@ -61,6 +61,8 @@ try {
   await basket.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').waitFor();
+  // Wait for the opening animation before testing Escape on the new dialog.
+  await page.getByRole('dialog').evaluate(dialog => Promise.all(dialog.getAnimations().map(animation => animation.finished)));
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Shopping list', null, { timeout: FOCUS_TIMEOUT });

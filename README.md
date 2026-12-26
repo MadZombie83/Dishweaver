@@ -26,13 +26,16 @@ Most users do not need source code or build tools.
 
 ## Phone AI and permissions
 
-Phone AI is optional and off until you turn it on. It uses Gemini Nano on the phone to help with run-together ingredient lists. Nothing is sent to a cloud service.
+Phone AI is optional and off until you turn it on. Gemini Nano analyzes recipe text locally, including source-supported missing details and run-together ingredient lists. There is no hosted AI fallback. **Installing the APK does not install Nano's model data: download it before use unless Phone AI already says Installed and ready.**
 
 1. Tap the chip icon (**Phone AI settings**) in the top bar.
-2. Tap **Check again**. If the model is downloadable, tap **Download model** and keep Dishweaver open. The download may be large; Wi-Fi is recommended. Some phones need Android and Google AICore updates first.
-3. When the status says **Ready**, tap **Run device test**, then turn on **Automatic analysis**.
+2. Readiness is checked when the dialog opens; **Check again** refreshes it. If **Model download needed** is shown, tap **Download model** in the Gemini Nano section and keep Dishweaver open. Wi-Fi is recommended; model size varies.
+3. Wait for **Installed and ready**; 100% downloaded can still mean the model is preparing. If already ready, skip the download.
+4. **Run device test** is recommended, then turn on **Automatic analysis**. Downloading and testing do **not** enable that switch; it is a separate opt-in.
 
-If Phone AI is not available on your phone, importing still works. The same dialog has a separate **Speech recognition** section for the on-phone speech model.
+Caption parsing, bundled OCR and the saved cookbook work without Nano. The app's Android 8 minimum does not guarantee Nano support. No Developer options, USB debugging, Gemini assistant app or API key is required for this setup. Follow [the complete Phone AI guide](docs/PHONE-AI-SETUP.md) for troubleshooting and separate Advanced/Basic speech downloads. Nano being ready does not mean speech is ready; downloading Nano cannot unlock blocked media.
+
+The expanded guided help and Basic speech download control are source changes after the published 0.2.14-preview APK. The preview's Advanced speech button is labelled **Download speech model**.
 
 Dishweaver declares these Android permissions:
 
@@ -42,6 +45,16 @@ Dishweaver declares these Android permissions:
 - **Vibrate**: used for cook timers; no runtime prompt.
 
 No account, contacts, location or storage permission is needed.
+
+## Data and network use
+
+Recipe AI, text recognition and speech processing run on the phone. Saved recipes
+open offline, but retrieving new posts/media and missing model data needs internet.
+Paired Family Command Center sync sends recipe changes to your household server;
+explicit sharing exports what you choose. Online imports contact source platforms,
+and Google's SDKs may send diagnostic and usage metadata. Local inference does
+not mean zero network traffic or zero SDK analytics. See
+[Google's ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
 
 ## License
 
@@ -66,6 +79,7 @@ The `main` branch includes later source changes that are not in the 0.2.14-previ
 - Saved-video imports keep the title card and each caption as separate timed frames. A title-only opening card can name a dish that is not in the built-in list, and later captions are not misread as ingredients.
 - The saved-video recipe photo picker offers three distinct frames and ranks frames with little or no on-screen text first.
 - If some sampled frames cannot be read, the draft keeps the readable text and warns that printed ingredients or steps may be missing.
+- Expanded Phone AI help explains the required Nano model download and the separate Automatic analysis switch. Speech setup now offers the existing Basic fallback download when that mode is downloadable.
 
 ## Questions and bug reports
 

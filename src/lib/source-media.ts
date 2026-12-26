@@ -125,7 +125,7 @@ export async function readSourceAudio(
       status: base.extractionStatus === "partial" ? "partial" : "extracted", drafts: [withCookingTime(base)],
     };
     if (result.needsPermission) return { status: "permission", draft: base };
-    if (result.needsSetup) return { status: "setup", draft: base, message: "On-device speech isn't set up yet. Any printed video text was kept. Open Phone AI to set up speech if more details are needed." };
+    if (result.needsSetup) return { status: "setup", draft: base, message: "On-device speech isn't set up yet. Any printed video text was kept. Open Phone AI, use Check speech, and download an offered speech model. Nano's recipe-analysis setup is checked separately." };
     const warning = transcriptWarning(result);
     if (!transcript) return { status: "unavailable", draft: base, message: result.truncated ? warning : result.noSpeech ? "No speech was recognized. Any printed video text was kept." : result.message || "No speech was recognized in the post's audio. Any printed video text was kept." };
     onStage?.("preparing");

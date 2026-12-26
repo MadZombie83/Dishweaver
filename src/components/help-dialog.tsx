@@ -2,6 +2,7 @@
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PhoneAiSetupSteps } from "./phone-ai-setup-steps";
 
 /**
  * Help and About, in one place.
@@ -92,12 +93,12 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
 
         {nativeApp ? <section className="help-section">
           <h3>Phone AI</h3>
-          <p>Optional, and off until you turn it on. Dishweaver can use Gemini Nano on this phone to split a run-together ingredient list. Nothing is sent anywhere.</p>
+          <p>Optional Gemini Nano analyzes recipe text on this phone, including missing details supported by the source and run-together ingredient lists. There is no cloud AI fallback.</p>
+          <PhoneAiSetupSteps />
           <ul>
-            <li>Tap the chip icon (<strong>Phone AI settings</strong>) in the top bar.</li>
-            <li>Tap <strong>Check again</strong>. If the model is downloadable, tap <strong>Download model</strong> and keep Dishweaver open. A large download may need Wi-Fi, and some phones need Android and Google AICore updates first.</li>
-            <li>When the status says <strong>Ready</strong>, tap <strong>Run device test</strong>, then turn on <strong>Automatic analysis</strong>.</li>
-            <li>If Gemini Nano is not available on this phone, imports still work without Phone AI. No cloud service is used.</li>
+            <li>Caption parsing, bundled image/video text recognition and your saved cookbook work without Nano. Downloading Nano cannot unlock blocked media or supply missing source facts.</li>
+            <li><strong>Speech recognition</strong> has separate readiness checks. Use <strong>Check speech</strong>, then download an offered Advanced or Basic speech model if needed. Nano being ready does not mean speech is ready.</li>
+            <li>Once the required models are ready, processing available content runs locally. Getting a new online post or downloading model data still needs internet.</li>
           </ul>
         </section> : null}
 
@@ -124,13 +125,13 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <dt>Recipes</dt><dd>Stored on this device</dd>
             <dt>Account</dt><dd>Not required</dd>
             <dt>Offline</dt><dd>Saved recipes open without a connection</dd>
-            <dt>Network</dt><dd>While importing, for model downloads you request, and for Family Command Center if you pair it</dd>
+            <dt>Network</dt><dd>Online imports, model setup, SDK diagnostics, and Family Command Center if you pair it</dd>
           </dl>
         </section>
 
         <section className="help-section">
           <h3>Your data</h3>
-          <p>Nothing is uploaded and there is no account, subscription or analytics. A photo, video, audio file and transcript stay on the phone. What leaves it is only what you share yourself, and, with a paired household, the recipes you sync. Recipe words and photos belong to their creators, and every recipe keeps its original link so you can check the source.</p>
+          <p>Recipe AI, text recognition and speech processing run on the phone, without a hosted AI service or required account/subscription. Sharing exports what you choose; pairing Family Command Center enables recipe sync with your household server. Online imports contact the source platform, and Google&apos;s SDKs may send diagnostic and usage metadata. Local processing does not mean zero network traffic. See <a href="https://developers.google.com/ml-kit/android-data-disclosure" target="_blank" rel="noopener noreferrer">Google&apos;s SDK data disclosure<span className="sr-only"> (opens in a new tab)</span></a>. Recipe words and photos belong to their creators; keep and check the original link.</p>
         </section>
 
         <section className="help-section">

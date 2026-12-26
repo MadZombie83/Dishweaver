@@ -2,6 +2,10 @@
 
 > Historical research note from the 0.1.x series. It does not describe the current Android app. See [README.md](../README.md) for the current 0.2.14 preview.
 
+For current model downloads and enablement, use [Phone AI setup](PHONE-AI-SETUP.md).
+Downloading Nano does not remove a media-access blocker. The speech results below
+do not establish Nano Prompt readiness.
+
 Automatic imports remain the approved objective. At the time of this probe the gate
 was **not passed** and the app was 0.1.7 / code 8. The TikTok half changed in
 0.1.11 / code 12 after the owner authorized the page-session route; see
