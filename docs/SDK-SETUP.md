@@ -60,7 +60,9 @@ On Windows, use `.\android\gradlew.bat` instead of `./android/gradlew`.
 
 The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it over the existing app with `adb install -r`. Browser checks need local Chrome: `npm run test:browser:all`.
 
-The debug build uses the existing key at `work/android-build/debug.keystore`, or the path in `REELCIPE_DEBUG_KEYSTORE`. Keep that key so future builds can update the installed app. Do not create a replacement key, uninstall the app or clear its data to update.
+The debug build uses the existing key at `work/android-build/debug.keystore`, or the path in `REELCIPE_DEBUG_KEYSTORE`. Keep that key so future preview builds can update the installed app. Do not create a replacement key, uninstall the app or clear its data to update.
+
+Release builds use a private release key kept outside the repository. See [release signing](RELEASE-SIGNING.md) for setup, verification and the backup/restore path when moving a phone from a debug-signed preview. Before any release, complete [the release checklist](RELEASE-CHECKLIST.md), including installing on a real phone, importing one recipe end-to-end and syncing to Family Command Center. The alpha speech and beta prompt SDK pins are listed in [SDK guardrails](SDK-GUARDRAILS.md).
 
 ## Qwen native build tools (0.2.16+)
 

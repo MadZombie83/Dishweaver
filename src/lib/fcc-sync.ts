@@ -22,9 +22,43 @@ import type { StoredRecipe } from "./local-store";
 export const STORAGE_KEY = "reelcipe-fcc-sync";
 const PAIR_PREFIX = "fcc1:";
 
+/** Runtime-only copy of the pairing token. It is never written to Web Storage. */
+let sessionPairing: FccPairing | null = null;
+
 export interface FccPairing {
   url: string;
   token: string;
+}
+
+function normalizedPairingUrl(url: string): string {
+  try { return fccOrigin(url, true); } catch { return url.replace(/\/+$/, ""); }
+}
+
+/** Keeps the runtime token for this session after the Keystore-backed store was read or written. */
+export function rememberSyncPairing(pairing: FccPairing | null): void {
+  sessionPairing = pairing ? { url: normalizedPairingUrl(pairing.url), token: pairing.token } : null;
+}
+
+/** Reads the saved pairing address and any legacy plaintext token for migration to secure storage. */
+export function storedPairing(): { url: string; token: string | null } | null {
+  let raw: string | null = null;
+  try { raw = typeof localStorage === "undefined" ? null : localStorage.getItem(STORAGE_KEY); }
+  catch { return null; }
+  if (!raw) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  const entry = asRecord(asRecord(parsed).pairing);
+  const url = typeof entry.url === "string" ? entry.url.replace(/\/+$/, "") : "";
+  if (!url) return null;
+  let normalized: string;
+  try { normalized = fccOrigin(url, true); } catch { return null; }
+  const token = typeof entry.token === "string" && entry.token.length >= 20 && entry.token.length <= 200 ? entry.token : null;
+  return { url: normalized, token };
+}
+
+/** True while a pairing address exists, even before the secure token has finished loading. */
+export function hasStoredPairing(): boolean {
+  return storedPairing() !== null || sessionPairing !== null;
 }
 
 export interface FccKnown {
@@ -138,8 +172,19 @@ export function loadSyncState(): FccSyncState {
   const item = asRecord(parsed);
   const state = emptySyncState();
   // Keep old HTTP pairings readable so the owner can repair their address without losing identity.
-  const pairing = asPairing(item.pairing, true);
-  if (pairing) state.pairing = pairing;
+  // A saved token is accepted for reading and migration only; saveSyncState never writes it.
+  const pairingEntry = asRecord(item.pairing);
+  const pairingUrl = typeof pairingEntry.url === "string" ? pairingEntry.url.replace(/\/+$/, "") : "";
+  if (pairingUrl) {
+    let normalizedUrl: string | null = null;
+    try { normalizedUrl = fccOrigin(pairingUrl, true); } catch { normalizedUrl = null; }
+    if (normalizedUrl) {
+      const legacyToken = asPairing(pairingEntry, true)?.token ?? "";
+      const cachedToken = sessionPairing && sessionPairing.url === normalizedUrl ? sessionPairing.token : "";
+      const token = cachedToken || legacyToken;
+      if (token) state.pairing = { url: normalizedUrl, token };
+    }
+  }
   if (typeof item.cursor === "string") state.cursor = item.cursor;
   if (typeof item.lastSyncAt === "number") state.lastSyncAt = item.lastSyncAt;
   if (typeof item.lastError === "string") state.lastError = item.lastError;
@@ -213,7 +258,11 @@ export function saveSyncState(state: FccSyncState): boolean {
       const { draft, localRecipe: _local, ...metadata } = entry;
       return [id, { ...metadata, title: entry.title ?? draft?.title }];
     }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, pending }));
+    // The bearer token belongs in Keystore-backed storage, never in Web Storage.
+    const pairing = state.pairing ? { url: state.pairing.url } : null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, pairing, pending }));
+    if (state.pairing?.token) rememberSyncPairing(state.pairing);
+    else if (!state.pairing) sessionPairing = null;
     return true;
   } catch { return false; }
 }

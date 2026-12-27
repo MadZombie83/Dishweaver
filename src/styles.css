@@ -121,6 +121,9 @@ select:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .eyebrow { color: var(--ink-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; margin: 0 0 8px; }
 .sync-status { color: var(--ink-muted); font-size: 13px; margin: 8px 0 0; max-width: 60ch; }
 .sync-status.failed { color: var(--danger-text); font-weight: 600; }
+.backup-status { color: var(--ink-muted); font-size: 13px; margin: 6px 0 0; max-width: 60ch; }
+.backup-reminder { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; padding: 12px 15px; border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--leaf); font-size: 14px; }
+.backup-reminder p { margin: 0; max-width: 70ch; }
 h1 { font-family: Georgia, serif; font-size: 36px; line-height: 1.2; font-weight: 500; margin: 0; }
 h2 { font-size: 22px; line-height: 1.3; margin: 0; }
 h3 { font-size: 18px; line-height: 1.4; margin: 0; }

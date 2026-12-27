@@ -20,7 +20,7 @@ test('legacy pairing identities survive load, while journal snapshots stay out o
  try{
   const state={...emptySyncState(),pairing:{url:'http://fcc.example',token:'b'.repeat(32)}};
   state.pending[id]={externalId:id,updatedAt:1,deletedAt:null,journalRevision:'revision-1',draft:{title:'Old soup',photo:'large-photo',ingredients:['large ingredients']},localRecipe:{title:'duplicate full snapshot'}};
-  assert.equal(saveSyncState(state),true);assert.ok(!raw.includes('large-photo'));assert.ok(!raw.includes('duplicate full snapshot'));
+  assert.equal(saveSyncState(state),true);assert.ok(!raw.includes('large-photo'));assert.ok(!raw.includes('duplicate full snapshot'));assert.ok(!raw.includes('b'.repeat(32)), 'pairing bearer token must not be in Web Storage');
   assert.equal(loadSyncState().pairing.url,'http://fcc.example');assert.equal(loadSyncState().pending[id].title,'Old soup');
   const theirs=useRemote(loadSyncState(),id);assert.equal(theirs.settled[id],'revision-1');
  }finally{if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;}

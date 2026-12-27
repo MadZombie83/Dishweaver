@@ -23,6 +23,11 @@ import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+/**
+ * Gemini Nano recipe analysis through the pinned beta Prompt SDK
+ * (com.google.mlkit:genai-prompt:1.0.0-beta4; see docs/SDK-GUARDRAILS.md).
+ * SDK or model failures reject with a friendly message and keep the recipe text.
+ */
 final class OnDeviceRecipeAi {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
@@ -60,6 +65,10 @@ final class OnDeviceRecipeAi {
                 JSObject result = operation.run();
                 if (!foreground || closed || cancelled) throw new CancellationException();
                 call.resolve(result);
+            }
+            catch (LinkageError error) {
+                // A missing or mismatched beta SDK class must not crash the worker or lose source text.
+                call.reject("Phone AI isn't available on this phone right now. Your recipe text has been kept.", "AI_SDK_UNAVAILABLE");
             }
             catch (Exception e) {
                 Throwable cause = e;

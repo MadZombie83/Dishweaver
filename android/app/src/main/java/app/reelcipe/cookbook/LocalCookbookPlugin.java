@@ -123,22 +123,35 @@ public class LocalCookbookPlugin extends Plugin {
     @PluginMethod public void exportBackup(PluginCall call) {
         String content = call.getString("content", "");
         if (content.isEmpty() || content.length() > 20000000) { call.reject("The backup is too large."); return; }
+        File staged;
+        try { staged = BackupExportFile.stage(getContext().getCacheDir(), content); }
+        catch (Exception e) { call.reject("The backup couldn't be prepared. Your cookbook has not changed."); return; }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("application/json");
         intent.putExtra(Intent.EXTRA_TITLE, call.getString("name", "dishweaver-backup.json").replaceAll("[^A-Za-z0-9._-]", "-"));
+        // Capacitor saves a pending plugin call while the file picker is open. Keep the
+        // cookbook JSON out of that saved state so Android does not hit TransactionTooLargeException.
+        call.getData().remove("content");
+        call.getData().put("stagedBackup", staged.getName());
         startActivityForResult(call, intent, "backupResult");
     }
     @ActivityCallback private void backupResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
+        File staged = BackupExportFile.resolve(getContext().getCacheDir(), call.getString("stagedBackup", ""));
         Uri uri = result.getData() == null ? null : result.getData().getData();
-        if (result.getResultCode() != Activity.RESULT_OK || uri == null) { JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return; }
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+            if (staged != null) staged.delete();
+            JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return;
+        }
         worker.execute(() -> {
             try {
+                if (staged == null || !staged.isFile()) throw new IllegalStateException("Backup staging missing");
                 try (OutputStream output = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                     if (output == null) throw new IllegalStateException("Unavailable destination");
-                    output.write(call.getString("content", "").getBytes(StandardCharsets.UTF_8));
+                    BackupExportFile.copy(staged, output);
                 }
                 call.resolve();
             } catch (Exception e) { call.reject("The backup couldn't be written. Your cookbook has not changed."); }
+            finally { if (staged != null) staged.delete(); }
         });
     }
     /** Sign-in state for the household's own Family Command Center server. */
@@ -159,6 +172,39 @@ public class LocalCookbookPlugin extends Plugin {
     private static String fccMessage(Exception e) {
         String message = e.getMessage();
         return message == null || message.isEmpty() ? "Family Command Center couldn't be reached." : message;
+    }
+    /** Keystore-backed bearer token for automatic Family Command Center sync. */
+    @PluginMethod public void getSyncToken(PluginCall call) {
+        worker.execute(() -> {
+            JSObject data = new JSObject();
+            try {
+                String token = SecureTokenStore.load(getContext(), SecureTokenStore.SLOT_FCC_SYNC);
+                if (token == null || token.isEmpty()) data.put("status", "missing");
+                else { data.put("status", "ok"); data.put("token", token); }
+            } catch (Exception e) { data.put("status", "error"); }
+            call.resolve(data);
+        });
+    }
+    @PluginMethod public void setSyncToken(PluginCall call) {
+        String token = call.getString("token", "");
+        if (token == null || token.length() < 20 || token.length() > 200 || token.chars().anyMatch(Character::isWhitespace)) {
+            call.reject("The Family Command Center pairing token is invalid.", "TOKEN_INVALID");
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                SecureTokenStore.save(getContext(), SecureTokenStore.SLOT_FCC_SYNC, token);
+                JSObject data = new JSObject(); data.put("stored", true); call.resolve(data);
+            } catch (Exception e) {
+                call.reject("Dishweaver couldn't protect the Family Command Center pairing on this phone. Your recipes are safe. Try again.", "TOKEN_STORE_FAILED");
+            }
+        });
+    }
+    @PluginMethod public void clearSyncToken(PluginCall call) {
+        worker.execute(() -> {
+            SecureTokenStore.clear(getContext(), SecureTokenStore.SLOT_FCC_SYNC);
+            JSObject data = new JSObject(); data.put("cleared", true); call.resolve(data);
+        });
     }
     @PluginMethod public void fetchSource(PluginCall call) {
         String url = call.getString("url", "");
@@ -608,20 +654,38 @@ public class LocalCookbookPlugin extends Plugin {
         if (!outcome.message.isEmpty()) data.put("message", outcome.message);
         return data;
     }
+    /** A missing or broken alpha SDK still resolves with a friendly outcome instead of hanging or crashing. */
+    private static JSObject speechSdkUnavailable(int mode) {
+        JSObject data = new JSObject();
+        data.put("status", "unavailable"); data.put("mode", mode == SpeechBridge.MODE_ADVANCED ? "advanced" : "basic");
+        data.put("completed", false); data.put("noSpeech", false); data.put("truncated", false);
+        data.put("errorCode", "SPEECH_SDK_UNAVAILABLE");
+        data.put("message", "Speech recognition isn't available on this phone right now. Printed recipe text and captions still work.");
+        return data;
+    }
+    private static SpeechBridge.Outcome speechStatusSafe(int mode) {
+        try { return SpeechBridge.status(mode); }
+        catch (LinkageError | RuntimeException error) { return null; }
+    }
     @PluginMethod public void speechStatus(PluginCall call) {
         int mode = call.getInt("mode", SpeechBridge.MODE_ADVANCED);
-        worker.execute(() -> call.resolve(speechData(SpeechBridge.status(mode))));
+        worker.execute(() -> {
+            try { call.resolve(speechData(SpeechBridge.status(mode))); }
+            catch (LinkageError | RuntimeException error) { call.resolve(speechSdkUnavailable(mode)); }
+        });
     }
     @PluginMethod public void downloadSpeech(PluginCall call) {
         int mode = call.getInt("mode", SpeechBridge.MODE_ADVANCED);
         worker.execute(() -> {
-            SpeechBridge.Outcome outcome = SpeechBridge.download(mode, (downloaded, total, complete) -> {
-                JSObject data = new JSObject();
-                data.put("mode", mode == SpeechBridge.MODE_ADVANCED ? "advanced" : "basic");
-                data.put("downloadedBytes", Math.max(0, downloaded)); data.put("totalBytes", Math.max(0, total)); data.put("complete", complete);
-                notifyListeners("speechDownload", data);
-            });
-            call.resolve(speechData(outcome));
+            try {
+                SpeechBridge.Outcome outcome = SpeechBridge.download(mode, (downloaded, total, complete) -> {
+                    JSObject data = new JSObject();
+                    data.put("mode", mode == SpeechBridge.MODE_ADVANCED ? "advanced" : "basic");
+                    data.put("downloadedBytes", Math.max(0, downloaded)); data.put("totalBytes", Math.max(0, total)); data.put("complete", complete);
+                    notifyListeners("speechDownload", data);
+                });
+                call.resolve(speechData(outcome));
+            } catch (LinkageError | RuntimeException error) { call.resolve(speechSdkUnavailable(mode)); }
         });
     }
     @PluginMethod public void requestSpeechPermission(PluginCall call) {
@@ -667,11 +731,11 @@ public class LocalCookbookPlugin extends Plugin {
                 int mode = SpeechBridge.MODE_ADVANCED;
                 boolean speechReady = false;
                 if (speechPermission) {
-                    SpeechBridge.Outcome ready = SpeechBridge.status(SpeechBridge.MODE_ADVANCED);
-                    speechReady = "available".equals(ready.status);
+                    SpeechBridge.Outcome ready = speechStatusSafe(SpeechBridge.MODE_ADVANCED);
+                    speechReady = ready != null && "available".equals(ready.status);
                     if (!speechReady) {
-                        SpeechBridge.Outcome basic = SpeechBridge.status(SpeechBridge.MODE_BASIC);
-                        if ("available".equals(basic.status)) { mode = SpeechBridge.MODE_BASIC; speechReady = true; }
+                        SpeechBridge.Outcome basic = speechStatusSafe(SpeechBridge.MODE_BASIC);
+                        if (basic != null && "available".equals(basic.status)) { mode = SpeechBridge.MODE_BASIC; speechReady = true; }
                     }
                 }
                 if (speechPermission && !speechReady && !readVideoText) {
@@ -703,9 +767,10 @@ public class LocalCookbookPlugin extends Plugin {
                             transcript.append(segment);
                         }
                         data.put("segments", segments); data.put("segmentStartMs", starts); data.put("transcript", transcript.toString());
-                    } catch (Exception error) {
-                        // A speech failure must not discard the text already read from the video.
-                        data.put("status", "error"); data.put("completed", false);
+                    } catch (LinkageError | Exception error) {
+                        // A speech SDK failure must not discard the text already read from the video.
+                        data.put("status", error instanceof LinkageError ? "unavailable" : "error"); data.put("completed", false);
+                        data.put("errorCode", error instanceof LinkageError ? "SPEECH_SDK_UNAVAILABLE" : "SPEECH_ERROR");
                         data.put("message", "The audio couldn't be transcribed. Any printed recipe text was kept.");
                     }
                 }
@@ -721,6 +786,8 @@ public class LocalCookbookPlugin extends Plugin {
                     data.put("videoFrames", frames); data.put("videoTextIncomplete", video.incomplete); data.put("videoTextMessage", video.message);
                 }
                 call.resolve(data);
+            } catch (LinkageError error) {
+                call.reject("Speech recognition isn't available on this phone right now. Try printed text or the caption instead.", "SPEECH_SDK_UNAVAILABLE");
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? "The post's audio couldn't be transcribed." : e.getMessage(), "SPEECH_MEDIA");
             } finally {

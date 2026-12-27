@@ -3,7 +3,7 @@ import { readCover, recipeSchema, recipeIdSchema, recipeCollectionsWithinBounds,
 import { parseRecipeUrl } from "./platforms";
 import { readableRecipes, type UnreadableRecipe } from "./library";
 import { z } from "zod";
-import { loadSyncState } from "./fcc-sync";
+import { hasStoredPairing } from "./fcc-sync";
 import type { SyncChange, SyncReceipt } from "./sync-journal";
 import type { VideoEvidence } from "./video-evidence";
 
@@ -33,6 +33,9 @@ interface NativeCookbook {
   fccConnect(options: { baseUrl: string; profileId: string; secret: string }): Promise<FccStatus>;
   fccSignOut(): Promise<FccStatus>;
   fccUpload(options: { recipe: string }): Promise<FccUpload>;
+  getSyncToken(): Promise<{ status: string; token?: string }>;
+  setSyncToken(options: { token: string }): Promise<{ stored?: boolean }>;
+  clearSyncToken(): Promise<{ cleared?: boolean }>;
   scanVideo(): Promise<{ text: string; videoFrames?: { startMs: number; text: string; enhanced?: string }[]; videoTextIncomplete?: boolean; videoTextMessage?: string; covers?: string[]; cancelled?: boolean }>;
   scanImages(): Promise<{ texts?: string[]; covers?: string[]; cancelled?: boolean }>;
   captureImage(): Promise<{ texts?: string[]; covers?: string[]; cancelled?: boolean }>;
@@ -179,7 +182,7 @@ async function writeRecipe(input: Recipe, options: { touch?: boolean; sync?: boo
   // Favourites, ratings, notes and cook history must not move a recipe in "recently updated".
   const updatedAt = options.touch === false && previous ? previous.updatedAt : now;
   const recipe = cleanRecipe({ ...parsed.data, id: input.id || crypto.randomUUID(), createdAt: previous?.createdAt ?? now, updatedAt });
-  const trackSync = options.sync !== false && !!loadSyncState().pairing;
+  const trackSync = options.sync !== false && hasStoredPairing();
   if (native) {
     const result = await LocalCookbook.save({ recipe, trackSync, guardPending: options.guardPending });
     return result.skipped ? null : result.recipe;
@@ -204,7 +207,7 @@ export async function saveRemoteRecipe(input: Recipe): Promise<boolean> {
 }
 export async function removeRecipe(id: string, options: { sync?: boolean; guardPending?: boolean } = {}): Promise<boolean> {
   recipeIdSchema.parse(id);
-  const trackSync = options.sync !== false && !!loadSyncState().pairing;
+  const trackSync = options.sync !== false && hasStoredPairing();
   if (native) return !(await LocalCookbook.remove({ id, trackSync, guardPending: options.guardPending }))?.skipped;
   return journalTransaction<boolean>((store, changes, done, snapshots) => {
     const remove = () => {
@@ -257,7 +260,7 @@ export function parseBackup(text: string): StoredRecipe[] {
 }
 export async function restoreBackup(text: string) {
   const recipes = parseBackup(text);
-  const trackSync = !!loadSyncState().pairing;
+  const trackSync = hasStoredPairing();
   if (native) return (await LocalCookbook.restore({ recipes, trackSync })).count;
   return journalTransaction<number>((store, changes, done, snapshots) => {
     let count = 0; let remaining = recipes.length;

@@ -59,10 +59,14 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--
-        Google's alpha speech SDK refuses even file-based recognition unless the calling app
-        holds audio access on this device. Dishweaver never records from the microphone and has
-        no fromMic()/AudioRecord code; the owner approves this only to transcribe a post's own
-        audio on this phone, and transcripts never leave the device.
+        Google's ML Kit speech recognition SDK is pinned to alpha2
+        (com.google.mlkit:genai-speech-recognition:1.0.0-alpha2). That SDK refuses even local
+        file transcription unless the calling app holds RECORD_AUDIO on this device.
+        Dishweaver only transcribes the post's own audio file on the phone: there is no fromMic(),
+        AudioRecord or microphone recording code, and transcripts never leave the device. Android
+        asks for this permission in context before file transcription; if the cook denies it, or
+        the speech model or SDK is unavailable, captions, photos and on-screen text still import.
+        See docs/SDK-GUARDRAILS.md for the SDK pin and degradation notes.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

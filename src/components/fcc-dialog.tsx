@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FccScan } from "@/components/fcc-scan";
 import {
   currentSyncState, fetchRemoteState, isPaired, pairFromPayloadText, pairWithCode,
-  resolveKeepMine, resolveUseRemote, syncNow, unpair, updateServerAddress, type RemoteState,
+  resolveKeepMine, resolveUseRemote, syncNow, syncReady, unpair, updateServerAddress, type RemoteState,
 } from "@/lib/fcc-auto";
 import type { FccMeal, FccSyncState } from "@/lib/fcc-sync";
 
@@ -71,9 +71,12 @@ export function FccDialog({ open, onOpenChange, onSynced }: {
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     setError(""); setMessage(""); setScanning(false); setManual(false); setCode("");
     setEditingAddress(false); setAddressError("");
     refresh();
+    void syncReady().then(() => { if (active) refresh(); });
+    return () => { active = false; };
   }, [open, refresh]);
 
   async function runSync() {
@@ -153,6 +156,7 @@ export function FccDialog({ open, onOpenChange, onSynced }: {
     {scanning ? <FccScan onResult={(text) => void pair(text)} onCancel={() => { setScanning(false); setManual(true); }} /> : null}
 
     {!paired && !scanning ? <div className="fcc-form">
+      {state.lastError ? <p className="review-notice" role="alert">{state.lastError}</p> : null}
       {!manual ? <>
         <p className="ai-note">
           In Family Command Center open <strong>Settings → Devices</strong> and choose <strong>Show pairing QR</strong>,
@@ -221,6 +225,8 @@ export function FccDialog({ open, onOpenChange, onSynced }: {
         {waiting === 0 ? "No changes are waiting." : `${waiting} change${waiting === 1 ? "" : "s"} waiting to be sent.`}
         {state.lastError ? "" : state.lastSummary ? ` ${state.lastSummary}.` : ""}
       </p>
+
+      <p className="ai-note"><strong>Second copy:</strong> synced recipes are saved on your Family Command Center server. Export a backup file as well to keep your own copy, including ratings and cook history that stay on this phone.</p>
 
       {remote?.canEdit === false ? <p className="review-notice" role="alert">
         This Family Command Center profile can&apos;t edit recipes, so press Sync once it is allowed to.

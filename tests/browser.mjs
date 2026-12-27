@@ -250,10 +250,12 @@ try {
     window.mockListeners = {};
     window.mockFccStatus = {configured:false,connected:false};
     window.mockFccUploads = [];
+    window.mockSyncToken = '';
+    window.mockSyncTokenFailure = '';
     window.mockSource = {html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};
     window.Capacitor = {
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','captureImage','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','qwenStatus','downloadQwen','cancelQwen','removeQwen','analyzeQwenRecipe','analyzeQwenSections','aiStatus','downloadAi','analyzeRecipe','cancelAi','speechStatus','downloadSpeech','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','captureImage','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','qwenStatus','downloadQwen','cancelQwen','removeQwen','analyzeQwenRecipe','analyzeQwenSections','aiStatus','downloadAi','analyzeRecipe','cancelAi','speechStatus','downloadSpeech','fccStatus','fccConnect','fccSignOut','fccUpload','getSyncToken','setSyncToken','clearSyncToken','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]}
       ],
       nativeCallback:(plugin,method,options,callback)=>{
@@ -269,6 +271,9 @@ try {
         if (method === 'fccConnect') {window.mockFccStatus={configured:true,connected:true,baseUrl:options.baseUrl,profileName:'Ada',householdName:'Test House',canEdit:true};return window.mockFccStatus;}
         if (method === 'fccSignOut') {window.mockFccStatus={configured:true,connected:false,baseUrl:window.mockFccStatus.baseUrl};return window.mockFccStatus;}
         if (method === 'fccUpload') {window.mockFccUploads.push(JSON.parse(options.recipe));return {ok:true,status:201,id:`fcc-${window.mockFccUploads.length}`};}
+        if (method === 'getSyncToken') {if(window.mockSyncTokenFailure==='read')return {status:'error'};return window.mockSyncToken?{status:'ok',token:window.mockSyncToken}:{status:'missing'};}
+        if (method === 'setSyncToken') {if(window.mockSyncTokenFailure==='write')throw new Error('Keystore unavailable');window.mockSyncToken=options.token;return {stored:true};}
+        if (method === 'clearSyncToken') {window.mockSyncToken='';return {cleared:true};}
         if (method === 'qwenStatus') return window.mockQwenStatus || {status:'downloadable',model:'Qwen2.5',device:'test',phase:'idle',totalBytes:1117320736,downloadedBytes:0};
         if (method === 'aiStatus') {if(window.mockAiFailure)throw new Error(window.mockAiFailure);return window.mockAiStatus;}
         if (method === 'speechStatus') {const mode=options.mode===0?'advanced':'basic';return {mode,status:window.mockSpeechStatus[mode]};}

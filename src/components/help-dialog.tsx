@@ -76,7 +76,8 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>Favourite a recipe with the heart, rate it from one to five stars, and keep <strong>Notes</strong> on what you changed.</li>
             <li>Search matches names, ingredients and creators; the tabs filter by where a recipe came from; the menu sorts them.</li>
             <li><strong>Categories</strong> group recipes: choose one when you save a recipe, pick one in the category menu above the list, add one with <strong>New category</strong>, and open a recipe to move it. A recipe with no category is in Miscellaneous.</li>
-            <li><strong>Back up cookbook</strong> (download icon) saves one file with every recipe. <strong>Restore cookbook</strong> (upload icon) adds recipes back and keeps the ones you already have.</li>
+            <li><strong>Back up cookbook</strong> (download icon) saves one file with every recipe. <strong>Restore cookbook</strong> (upload icon) adds recipes back and keeps the ones you already have. Uninstalling Dishweaver erases the cookbook, so keep the backup file somewhere safe.</li>
+            <li>The line under <strong>Your cookbook</strong> shows the last backup time. Dishweaver reminds you when a backup is due (every 14 days) and shows <strong>Not now</strong> to wait a week.</li>
           </ul>
         </section>
 
@@ -88,6 +89,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>The line under <strong>Your cookbook</strong> shows the last sync, or why it stopped. Changes wait on the phone and send when it can.</li>
             <li>If a recipe changed in both places, choose <strong>Keep mine</strong> or <strong>Use theirs</strong>.</li>
             <li><strong>Change server address</strong> keeps the pairing and any unsent changes; <strong>Stop syncing</strong> leaves the recipes here.</li>
+            <li>Synced recipes are saved on your household server as a second copy. Ratings and cook history stay on this phone, so export a backup file too. The pairing token is kept in Android Keystore-backed storage, not in WebView storage.</li>
           </ul>
         </section> : null}
 
@@ -107,7 +109,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
           <ul>
             <li>A link that needs a login, or a private post, can&apos;t be read. Paste its caption with <strong>Add recipe</strong> instead.</li>
             <li>A post&apos;s audio may be refused even when its caption works; the rest of the recipe still imports.</li>
-            <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. Dishweaver never records from the microphone.</li>
+            <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. Dishweaver never records from the microphone. If speech isn&apos;t available, captions and printed text still import.</li>
             <li>The Family Command Center QR scanner and <strong>Take photo</strong> may ask for camera access. You can deny it, choose an image from files, and type the pairing code instead.</li>
             <li>Saved entries Dishweaver can&apos;t read are hidden behind a notice. <strong>Review and delete</strong> clears only those.</li>
           </ul>

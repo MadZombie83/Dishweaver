@@ -23,9 +23,11 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Minimal Kotlin/coroutine bridge for com.google.mlkit:genai-speech-recognition:1.0.0-alpha2.
+ * Minimal Kotlin/coroutine bridge for the pinned alpha SDK
+ * com.google.mlkit:genai-speech-recognition:1.0.0-alpha2 (see docs/SDK-GUARDRAILS.md).
  * Every entry point blocks, so it must only be called from the plugin's worker thread.
  * File input only: no fromMic(), no AudioRecord and no microphone capture code.
+ * SDK or model failures return an unavailable/error outcome; they never crash the import.
  */
 object SpeechBridge {
     const val MODE_ADVANCED = 0
@@ -107,10 +109,19 @@ object SpeechBridge {
             result.status = "cancelled"; result.message = "Speech was cancelled."; result
         }
         else -> {
-            result.status = "error"; result.message = describe(error)
-            if (result.message.contains("NO_SPEECH_DETECTED", ignoreCase = true)) result.noSpeech = true
+            if (describe(error).contains("NO_SPEECH_DETECTED", ignoreCase = true)) result.noSpeech = true
+            result.status = "error"; result.errorCode = "SPEECH_ERROR"
+            result.message = if (result.noSpeech) "No speech was found in this audio."
+            else "Speech recognition couldn't run on this phone. Printed recipe text and captions still work."
             result
         }
+    }
+
+    /** A missing or broken alpha SDK degrades to no speech while OCR and captions still work. */
+    private fun sdkFailure(result: Outcome): Outcome {
+        result.status = "unavailable"; result.completed = false; result.errorCode = "SPEECH_SDK_UNAVAILABLE"
+        result.message = "Speech recognition isn't available on this phone right now. Printed recipe text and captions still work."
+        return result
     }
 
     /** Advanced and Basic are checked independently; neither implies the other. */
@@ -123,6 +134,8 @@ object SpeechBridge {
             result
         } catch (error: TimeoutCancellationException) {
             result.status = "timeout"; result.message = "The speech status check timed out."; result
+        } catch (error: LinkageError) {
+            sdkFailure(result)
         } catch (error: Exception) {
             outcomeFor(error, result)
         }
@@ -170,6 +183,8 @@ object SpeechBridge {
             result
         } catch (error: TimeoutCancellationException) {
             result.status = "timeout"; result.message = "The speech model download timed out."; result
+        } catch (error: LinkageError) {
+            sdkFailure(result)
         } catch (error: Exception) {
             outcomeFor(error, result)
         }
@@ -229,6 +244,9 @@ object SpeechBridge {
             }
             result.elapsedMs = SystemClock.elapsedRealtime() - started
             result
+        } catch (error: LinkageError) {
+            result.elapsedMs = SystemClock.elapsedRealtime() - started
+            sdkFailure(result)
         } catch (error: Exception) {
             result.elapsedMs = SystemClock.elapsedRealtime() - started
             outcomeFor(error, result)

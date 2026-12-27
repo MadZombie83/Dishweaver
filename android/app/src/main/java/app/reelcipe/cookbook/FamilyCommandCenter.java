@@ -19,15 +19,43 @@ import org.json.JSONObject;
 final class FamilyCommandCenter {
     private static final String PREFS = "fcc";
     private static final String KEY_BASE = "baseUrl";
-    private static final String KEY_TOKEN = "token";
+    /** Older releases stored this session token in plaintext; it is moved once and removed. */
+    private static final String LEGACY_KEY_TOKEN = "token";
     private static final int LIMIT = 1_500_000;
 
     private FamilyCommandCenter() {}
 
+    /** Reads the session token from Keystore-backed storage; migrates an older plaintext value once. */
+    private static String sessionToken(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String legacy = prefs.getString(LEGACY_KEY_TOKEN, "");
+        try {
+            String secure = SecureTokenStore.load(context, SecureTokenStore.SLOT_FCC_SESSION);
+            if (secure != null && !secure.isEmpty()) {
+                if (!legacy.isEmpty()) prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+                return secure;
+            }
+        } catch (Exception ignored) {
+            // Unreadable ciphertext was already removed; require a fresh sign-in instead of crashing.
+            prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+            return "";
+        }
+        if (legacy.isEmpty()) return "";
+        try {
+            SecureTokenStore.save(context, SecureTokenStore.SLOT_FCC_SESSION, legacy);
+            prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+            return legacy;
+        } catch (Exception e) {
+            // Never keep a bearer token in plaintext when it cannot be protected.
+            prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+            return "";
+        }
+    }
+
     static JSObject status(Context context) throws Exception {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String base = prefs.getString(KEY_BASE, "");
-        String token = prefs.getString(KEY_TOKEN, "");
+        String token = sessionToken(context);
         JSObject data = new JSObject();
         if (base.isEmpty()) { data.put("configured", false); data.put("connected", false); return data; }
         data.put("configured", true); data.put("baseUrl", base);
@@ -35,7 +63,8 @@ final class FamilyCommandCenter {
         Response response = request(URI.create(base), "GET", "/api/auth/session", null, token);
         JSONObject body = response.body;
         if (response.status == 401 || response.status == 403 || !body.optBoolean("authenticated", false)) {
-            prefs.edit().remove(KEY_TOKEN).apply();
+            prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+            SecureTokenStore.clear(context, SecureTokenStore.SLOT_FCC_SESSION);
             data.put("connected", false);
             data.put("expired", true);
             return data;
@@ -59,16 +88,22 @@ final class FamilyCommandCenter {
         if (response.status != 200) throw new IllegalArgumentException(message(response.body, "Family Command Center couldn't sign this phone in."));
         String token = response.body.optString("token", "");
         if (token.isEmpty()) throw new IllegalArgumentException("Family Command Center didn't return a session. Update FCC and try again.");
+        try {
+            SecureTokenStore.save(context, SecureTokenStore.SLOT_FCC_SESSION, token);
+        } catch (Exception e) {
+            throw new IllegalStateException("This phone couldn't protect the Family Command Center sign-in. Your recipes are safe. Try again.");
+        }
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        prefs.edit().putString(KEY_BASE, base.toString()).putString(KEY_TOKEN, token).apply();
+        prefs.edit().putString(KEY_BASE, base.toString()).remove(LEGACY_KEY_TOKEN).apply();
         return status(context);
     }
 
     static JSObject signOut(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String base = prefs.getString(KEY_BASE, "");
-        String token = prefs.getString(KEY_TOKEN, "");
-        prefs.edit().remove(KEY_TOKEN).apply();
+        String token = sessionToken(context);
+        prefs.edit().remove(LEGACY_KEY_TOKEN).apply();
+        SecureTokenStore.clear(context, SecureTokenStore.SLOT_FCC_SESSION);
         if (!base.isEmpty() && !token.isEmpty()) {
             try { request(URI.create(base), "POST", "/api/auth/logout", "{}", token); } catch (Exception ignored) { /* The local session is gone either way. */ }
         }
@@ -80,7 +115,7 @@ final class FamilyCommandCenter {
     static JSObject upload(Context context, String recipeJson) throws Exception {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String base = prefs.getString(KEY_BASE, "");
-        String token = prefs.getString(KEY_TOKEN, "");
+        String token = sessionToken(context);
         if (base.isEmpty() || token.isEmpty()) throw new IllegalStateException("Sign in to Family Command Center first.");
         if (recipeJson == null || recipeJson.isEmpty() || recipeJson.length() > 2_000_000) throw new IllegalArgumentException("That recipe is too large for Family Command Center.");
         Response response = request(URI.create(base), "POST", "/api/recipes", recipeJson, token);

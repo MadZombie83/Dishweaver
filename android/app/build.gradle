@@ -1,6 +1,27 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+// Release signing keys stay outside the repository: use work/android-build/release-signing.properties
+// or the REELCIPE_RELEASE_* environment variables. See docs/RELEASE-SIGNING.md.
+def repoRoot = rootProject.projectDir.parentFile
+def releaseSigningFile = System.getenv('REELCIPE_RELEASE_PROPERTIES') ? file(System.getenv('REELCIPE_RELEASE_PROPERTIES')) : file("${rootProject.projectDir}/../work/android-build/release-signing.properties")
+def releaseSigning = new Properties()
+if (releaseSigningFile.exists()) {
+    releaseSigningFile.withInputStream { releaseSigning.load(it) }
+}
+def releaseStoreFile = null
+def releaseStoreValue = System.getenv('REELCIPE_RELEASE_KEYSTORE') ?: releaseSigning.getProperty('storeFile')
+if (releaseStoreValue) {
+    def value = releaseStoreValue.toString()
+    if (new File(value).isAbsolute()) releaseStoreFile = new File(value)
+    else if (System.getenv('REELCIPE_RELEASE_KEYSTORE')) releaseStoreFile = new File(repoRoot, value)
+    else releaseStoreFile = new File(releaseSigningFile.parentFile, value)
+}
+def releaseStorePassword = System.getenv('REELCIPE_RELEASE_STORE_PASSWORD') ?: releaseSigning.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('REELCIPE_RELEASE_KEY_ALIAS') ?: releaseSigning.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('REELCIPE_RELEASE_KEY_PASSWORD') ?: releaseSigning.getProperty('keyPassword')
+def hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
 android {
     namespace = "app.reelcipe.cookbook"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -8,8 +29,8 @@ android {
         applicationId "app.reelcipe.cookbook"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 64
-        versionName "0.2.16"
+        versionCode 65
+        versionName "0.2.17"
         externalNativeBuild { cmake { abiFilters "arm64-v8a", "x86_64"; arguments "-DANDROID_STL=c++_shared"; cppFlags "-O3" } }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -27,6 +48,14 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword.toString()
+                keyAlias releaseKeyAlias.toString()
+                keyPassword releaseKeyPassword.toString()
+            }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
@@ -36,6 +65,18 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
+    }
+}
+
+// Never produce an unsigned release APK by accident.
+afterEvaluate {
+    tasks.matching { it.name in ['assembleRelease', 'bundleRelease', 'installRelease'] }.configureEach {
+        doFirst {
+            if (!hasReleaseSigning) {
+                throw new GradleException("Release signing is not configured. Set REELCIPE_RELEASE_KEYSTORE, REELCIPE_RELEASE_STORE_PASSWORD, REELCIPE_RELEASE_KEY_ALIAS and REELCIPE_RELEASE_KEY_PASSWORD, or create work/android-build/release-signing.properties. See docs/RELEASE-SIGNING.md. Keys must stay outside the repository.")
+            }
         }
     }
 }
@@ -60,6 +101,8 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.squareup.okhttp3:okhttp:4.12.1'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // Pinned ML Kit GenAI SDKs: Prompt is beta and Speech is alpha. Do not use dynamic
+    // versions; upgrade only with a full test and real-phone pass. See docs/SDK-GUARDRAILS.md.
     implementation 'com.google.mlkit:genai-prompt:1.0.0-beta4'
     implementation 'com.google.mlkit:genai-speech-recognition:1.0.0-alpha2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'

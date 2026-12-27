@@ -16,6 +16,7 @@ import { OnDeviceAiSettings } from "@/components/on-device-ai-settings";
 import { FccDialog } from "@/components/fcc-dialog";
 import { HelpDialog } from "@/components/help-dialog";
 import { autoSync, currentSyncState, queueDeletedRecipe, queueSavedRecipe } from "@/lib/fcc-auto";
+import { backupReminderDue, loadBackupInfo, loadBackupReminderSnooze, recordBackup, snoozeBackupReminder, type BackupInfo } from "@/lib/backup-status";
 import { analyzeOnDevice, phoneAiEnabled } from "@/lib/on-device-ai";
 import { needsAutomaticAnalysis } from "@/lib/ingredient-separation";
 import { recipeWarnings } from "@/lib/recipe-warnings";
@@ -65,6 +66,8 @@ export default function RecipeApp() {
   const restoreInput = useRef<HTMLInputElement>(null);
   const [incoming, setIncoming] = useState(recovered?.incoming || "");
   const [backingUp, setBackingUp] = useState(false);
+  const [backupInfo, setBackupInfo] = useState<BackupInfo | null>(loadBackupInfo);
+  const [backupSnooze, setBackupSnooze] = useState(loadBackupReminderSnooze);
   const [draft, setDraft] = useState<Draft>(recovered?.draft || blankDraft);
   const [pendingDrafts, setPendingDrafts] = useState<Draft[]>(recovered?.pendingDrafts || []);
   const [batchCount, setBatchCount] = useState(recovered?.batchCount || 0);
@@ -469,9 +472,19 @@ export default function RecipeApp() {
     } catch (e) { toast.error((e as Error).message); }
     finally { setDeleting(false); setConfirmDelete(false); }
   }
-  async function backup(values: Recipe[] = recipes) {
+  async function backup(values?: Recipe[]) {
+    const fullCookbook = values === undefined;
+    const list = values ?? recipes;
     setBackingUp(true);
-    try { await exportRecipes(values); }
+    try {
+      const result = await exportRecipes(list);
+      if (result?.cancelled) return;
+      if (fullCookbook) {
+        setBackupInfo(recordBackup(recipes.length));
+        setBackupSnooze(0);
+        toast.success("Cookbook backup saved.");
+      }
+    }
     catch { toast.error("The backup couldn't be saved. Your cookbook has not changed."); }
     finally { setBackingUp(false); }
   }
@@ -497,6 +510,9 @@ export default function RecipeApp() {
   const openShopping = shopping.filter(item => !item.done).length;
   const reviewWarnings = recipeWarnings([...(draft.warnings || []), ...(draft.extractionWarnings || [])], ingredients.split("\n"), steps.split("\n"));
   const selectedCoverIndex = draft.coverChoices?.length ? Math.min(Math.max(draft.coverIndex ?? 0, 0), draft.coverChoices.length - 1) : 0;
+  const paired = sync.pairing !== null;
+  const backupDue = !loading && backupReminderDue(backupInfo, recipes.length, Date.now(), backupSnooze);
+  const newSinceBackup = backupInfo && recipes.length > backupInfo.recipeCount ? recipes.length - backupInfo.recipeCount : 0;
   const dialogTitle = mode === "pick" ? "Several recipes on this page" : mode === "image" ? "Read recipe image" : mode === "video" ? "Read on-screen recipe text" : mode === "text" ? "Add caption or transcript" : draft.id ? "Edit recipe" : "Review your recipe";
   const dialogDescription = mode === "pick" ? `This page lists ${pickDrafts.length} recipes. Choose the one to import.` : mode === "image" ? "Take a photo of a recipe page, or choose saved photos or screenshots, up to six, under 10 MB each." : mode === "video" ? "Saved video, up to 5 minutes. On-screen text only; audio is not transcribed. After the scan, choose a recipe photo from three frames." : mode === "text" ? "Recipe text from the creator's caption or a video transcript." : "Check ingredients, quantities, and instructions before saving.";
 
@@ -509,10 +525,24 @@ export default function RecipeApp() {
       <div className="workspace-heading"><div><p className="eyebrow">Your cookbook</p><h1>Your recipe collection</h1>
         {native && <p className={sync.lastError ? "sync-status failed" : "sync-status"} role={sync.lastError ? "alert" : "status"}>{sync.lastError
           ? `Sync problem: ${sync.lastError}`
-          : sync.lastSyncAt
-            ? `Last synced with Family Command Center ${new Date(sync.lastSyncAt).toLocaleString()}.`
-            : "Family Command Center is paired; no sync has completed yet."}</p>}
+          : sync.pairing
+            ? sync.lastSyncAt
+              ? `Last synced with Family Command Center ${new Date(sync.lastSyncAt).toLocaleString()}.`
+              : "Family Command Center is paired; no sync has completed yet."
+            : "Family Command Center is not paired."}</p>}
+        {(recipes.length > 0 || backupInfo) && <p className="backup-status" role="status">{backupInfo
+          ? `Last backup: ${new Date(backupInfo.lastBackupAt).toLocaleString()} (${backupInfo.recipeCount} recipe${backupInfo.recipeCount === 1 ? "" : "s"}).${newSinceBackup ? ` ${newSinceBackup} saved since.` : ""}`
+          : "No cookbook backup yet."}{paired ? " Family Command Center is your second copy." : !backupInfo ? " Uninstalling Dishweaver erases this cookbook." : ""}</p>}
       </div><button className="secondary-button" onClick={() => startText()} aria-label="Add recipe text"><Plus size={18} /><span>Add recipe</span></button></div>
+      {backupDue && <div className="backup-reminder" role="region" aria-label="Cookbook backup reminder">
+        <p>{paired
+          ? "Family Command Center keeps a second copy of synced recipes. Export a backup file too, so your own copy also survives an uninstall or a server problem."
+          : "Your cookbook is only on this phone. Uninstalling Dishweaver or clearing its data erases it. Export a backup file you can keep."}</p>
+        <div className="modal-actions">
+          <button className="secondary-button" type="button" disabled={backingUp || loading} onClick={() => void backup()}><Download size={16} />Export backup</button>
+          <button className="text-button" type="button" onClick={() => setBackupSnooze(snoozeBackupReminder())}>Not now</button>
+        </div>
+      </div>}
       <section className="import-band" aria-labelledby="import-title"><div><h2 id="import-title">What are we cooking?</h2>
         <form className="link-form" onSubmit={e => importRecipe(e)}><div className="link-field"><Link2 size={18} /><input aria-label="Recipe link" value={link} onChange={e => setLink(e.target.value)} type="url" maxLength={2000} placeholder="Paste a recipe link or social post" /></div><button className="primary-button" disabled={importing} type="submit">{importing ? <LoaderCircle size={17} className="loading-icon" /> : <Plus size={17} />}Import recipe</button></form>
         <div className="platforms"><span><Camera size={15} />Instagram</span><span><Music2 size={15} />TikTok</span><span><Video size={15} />Facebook</span></div>
