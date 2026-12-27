@@ -20,8 +20,9 @@ downloaded before Nano recipe analysis can run. If Phone AI already says
    them. Use **Check again** if needed.
 5. **Run device test** is recommended. It analyzes sample recipe text locally and
    saves nothing. A pass checks that sample, not every recipe or video.
-6. Turn on **Automatic analysis** to use Nano for missing or grouped recipe text
-   during imports. It is **off by default**. Downloading and testing do not enable
+6. Turn on **Automatic analysis** to use the ready local engine for missing or
+   grouped recipe text during imports. Nano is preferred; installed Qwen is used
+   when Nano is not ready. It is **off by default**. Downloading and testing do not enable
    it. This local preference can be turned off again in Phone AI.
 
 The in-app **Help & about → Help → Phone AI** section and the expandable
@@ -113,9 +114,10 @@ are separate from local inference. See [data and network use](../README.md#data-
 Setup was checked against `on-device-ai-settings.tsx`, `phone-ai-setup-steps.tsx`,
 `on-device-ai.ts`, `OnDeviceRecipeAi.java`, `QwenRecipeAi.java` and `SpeechBridge.kt` in the 0.2.16 source.
 Browser checks simulate native statuses/downloads; they do not establish real
-phone inference or model-download success. APK build and bundled-asset checks are
-recorded in [the 0.2.15 release notes](RELEASE-0.2.15-preview.md). SDK versions
-are unchanged.
+phone inference or model-download success. The 0.2.16 build, real Qwen emulator
+inference and bundled-asset checks are recorded in [Qwen validation](QWEN-VALIDATION.md).
+The [0.2.15 notes](RELEASE-0.2.15-preview.md) describe the earlier Nano-only build.
+Google Prompt and Speech SDK versions are unchanged; Qwen adds its own native runtime.
 
 Google documents [AICore and device support](https://developers.google.com/ml-kit/genai),
 the [Nano status/download lifecycle](https://developers.google.com/ml-kit/genai/prompt/android/get-started),
