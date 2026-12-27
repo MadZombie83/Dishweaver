@@ -1,5 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Lets the app check for a camera app before opening Take photo on Android 11+. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -61,14 +67,15 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!--
-        The Family Command Center pairing screen can scan a QR code with the camera. Capacitor's
-        WebView asks for this permission when the scanner opens, so Android shows its own
-        "Allow Dishweaver to take pictures and record video?" prompt and the choice can be denied.
-        Dishweaver takes no photos or video and uploads no camera frames; the preview stays on the
-        phone and stops when the scanner closes.
+        The camera is used in two places, both on the phone: the Family Command Center pairing
+        screen scans a QR code, and Take photo lets the cook photograph a printed recipe so the
+        app can read its text. Android shows its own camera prompt the first time either opens,
+        and the choice can be denied. Photos and camera frames are not uploaded; a recipe photo
+        stays in the app cache only while it is read, and the QR preview stops when the scanner
+        closes.
     -->
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Pairing still works by typing the six-digit code, so a camera is not required. -->
+    <!-- Pairing still works by typing the six-digit code and recipes can be chosen from files, so a camera is not required. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

@@ -9,7 +9,7 @@ public class VideoTextSamplesTest {
         List<Long> times = VideoTextSamples.times(0, 600000);
         assertTrue(times.size() <= 24);
         assertEquals(Long.valueOf(0), times.get(0));
-        assertTrue(times.contains(250L)); assertTrue(times.contains(1000L));
+        assertTrue(times.contains(1000L)); assertTrue(times.contains(2000L)); assertTrue(times.contains(5000L));
         assertEquals(Long.valueOf(599900), times.get(times.size()-1));
         for(int i=1;i<times.size();i++) assertTrue(times.get(i)>times.get(i-1));
     }

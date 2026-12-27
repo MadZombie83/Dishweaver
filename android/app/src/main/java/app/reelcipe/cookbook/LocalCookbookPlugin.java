@@ -3,15 +3,19 @@ package app.reelcipe.cookbook;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.WindowManager;
 import android.webkit.WebSettings;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -46,17 +50,23 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 
-@CapacitorPlugin(name = "LocalCookbook", permissions = { @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }) })
+@CapacitorPlugin(name = "LocalCookbook", permissions = {
+    @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }),
+    @Permission(alias = "camera", strings = { Manifest.permission.CAMERA })
+})
 public class LocalCookbookPlugin extends Plugin {
     private CookbookDatabase database;
+    private QwenRecipeAi qwen;
     private final OnDeviceRecipeAi recipeAi = new OnDeviceRecipeAi();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean scanning = new AtomicBoolean(false);
     private volatile boolean transcribing;
     private String sharedText = "";
     private String userAgent;
+    private String pendingPhotoPath;
     @Override public void load() {
         database = new CookbookDatabase(getContext());
+        qwen = new QwenRecipeAi(getContext());
         userAgent = WebSettings.getDefaultUserAgent(getContext());
         SourceAudio.cleanStale(getContext());
         receive(getActivity().getIntent());
@@ -324,6 +334,12 @@ public class LocalCookbookPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("video/*");
         try { startActivityForResult(call, intent, "videoResult"); } catch (Exception e) { scanning.set(false); call.reject("A video picker isn't available on this device."); }
     }
+    @PluginMethod public void qwenStatus(PluginCall call) { qwen.check(call); }
+    @PluginMethod public void downloadQwen(PluginCall call) { qwen.download(call, data -> notifyListeners("qwenDownload", data)); }
+    @PluginMethod public void removeQwen(PluginCall call) { qwen.remove(call); }
+    @PluginMethod public void cancelQwen(PluginCall call) { qwen.cancel(); call.resolve(); }
+    @PluginMethod public void analyzeQwenRecipe(PluginCall call) { qwen.analyze(call); }
+    @PluginMethod public void analyzeQwenSections(PluginCall call) { qwen.sections(call); }
     @PluginMethod public void aiStatus(PluginCall call) { recipeAi.check(call); }
     @PluginMethod public void downloadAi(PluginCall call) { recipeAi.download(call, data -> notifyListeners("aiDownload", data)); }
     @PluginMethod public void analyzeRecipe(PluginCall call) { recipeAi.analyze(call); }
@@ -353,40 +369,111 @@ public class LocalCookbookPlugin extends Plugin {
         worker.execute(() -> {
             TextRecognizer recognizer = null;
             JSArray texts = new JSArray(); JSArray covers = new JSArray();
+            boolean anyRead = false, memory = false;
             try {
                 recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
                 for (Uri uri : uris) {
                     long remaining = deadline - System.nanoTime();
                     if (remaining <= 0) break;
-                    Bitmap image = null; Task<Text> pending = null; String text = "";
-                    try {
-                        image = ImageTextReader.read(getContext().getContentResolver(), uri);
-                        covers.put(CoverImage.dataUrl(image));
-                        pending = recognizer.process(InputImage.fromBitmap(image, 0));
-                        text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)), TimeUnit.NANOSECONDS).getText().trim();
-                    } catch (OutOfMemoryError | Exception e) { covers.put(""); text = ""; }
-                    finally {
-                        if (image != null) {
-                            Bitmap owned = image;
-                            if (pending == null || pending.isComplete()) owned.recycle();
-                            else pending.addOnCompleteListener(ignored -> owned.recycle());
-                        }
-                    }
-                    texts.put(text.substring(0, Math.min(24000, text.length())));
+                    RecipePhotoReader.Read read = RecipePhotoReader.read(getContext().getContentResolver(), recognizer, uri,
+                        ImageTextReader.MAX_PICKED_BYTES, Math.min(remaining, TimeUnit.SECONDS.toNanos(30)));
+                    texts.put(read.text); covers.put(read.cover);
+                    if (!read.failed()) anyRead = true;
+                    else if (RecipePhotoReader.FAILURE_MEMORY.equals(read.failure)) memory = true;
                 }
                 if (texts.length() == 0) { call.reject("No readable text was found. Choose clearer recipe images or screenshots."); return; }
+                if (!anyRead) {
+                    call.reject(memory ? "These images need too much memory. Try fewer or smaller screenshots." : "The images couldn't be read. Choose supported recipe images under 10 MB each.");
+                    return;
+                }
                 JSObject data = new JSObject(); data.put("texts", texts); data.put("covers", covers); call.resolve(data);
             } catch (OutOfMemoryError e) { call.reject("These images need too much memory. Try fewer or smaller screenshots."); }
             catch (Exception e) { call.reject("The images couldn't be read. Choose supported recipe images under 10 MB each."); }
             finally { if (recognizer != null) recognizer.close(); scanning.set(false); }
         });
     }
-    /** Decodes one sampled frame, scaled down where the Android version allows it. */
-    private static Bitmap videoFrame(MediaMetadataRetriever retriever, long timeUs) {
-        return Build.VERSION.SDK_INT >= 27
-            ? retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280)
-            : retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST);
+    /**
+     * Takes one photo of a recipe with the phone's camera app and reads its printed text on this
+     * phone. The photo stays in the app cache only while it is read, then it is deleted.
+     */
+    @PluginMethod public void captureImage(PluginCall call) {
+        if (!scanning.compareAndSet(false, true)) { call.reject("An image or post is already being read."); return; }
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            requestPermissionForAlias("camera", call, "cameraPermissionResult");
+            return;
+        }
+        launchCamera(call);
+    }
+    @PermissionCallback private void cameraPermissionResult(PluginCall call) {
+        if (call == null) { deletePendingPhoto(); scanning.set(false); return; }
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            scanning.set(false);
+            call.reject("Camera access is off. Allow camera access for Dishweaver, or choose an image instead.");
+            return;
+        }
+        launchCamera(call);
+    }
+    private void launchCamera(PluginCall call) {
+        Context context = getContext();
+        try {
+            File[] leftovers = context.getCacheDir().listFiles((dir, name) -> name.startsWith("recipe-photo-") && name.endsWith(".jpg"));
+            if (leftovers != null) for (File old : leftovers) old.delete();
+            File photo = File.createTempFile("recipe-photo-", ".jpg", context.getCacheDir());
+            pendingPhotoPath = photo.getAbsolutePath();
+            Uri output = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", photo);
+            Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            intent.putExtra(MediaStore.EXTRA_OUTPUT, output);
+            intent.setClipData(ClipData.newRawUri("recipe-photo", output));
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (intent.resolveActivity(context.getPackageManager()) == null) throw new IllegalStateException("No camera app");
+            startActivityForResult(call, intent, "cameraResult");
+        } catch (Exception e) {
+            deletePendingPhoto();
+            scanning.set(false);
+            call.reject("No camera app is available on this device. Choose an image instead.");
+        }
+    }
+    @ActivityCallback private void cameraResult(PluginCall call, ActivityResult result) {
+        String path = pendingPhotoPath;
+        pendingPhotoPath = null;
+        File photo = path == null ? null : new File(path);
+        if (call == null) { if (photo != null) photo.delete(); scanning.set(false); return; }
+        if (result.getResultCode() != Activity.RESULT_OK) {
+            if (photo != null) photo.delete();
+            scanning.set(false); JSObject data = new JSObject(); data.put("cancelled", true); call.resolve(data); return;
+        }
+        if (photo == null || !photo.exists() || photo.length() == 0) {
+            if (photo != null) photo.delete();
+            scanning.set(false); call.reject("The camera didn't return a photo. Try again, or choose an image instead."); return;
+        }
+        worker.execute(() -> {
+            TextRecognizer recognizer = null; JSArray texts = new JSArray(); JSArray covers = new JSArray();
+            try {
+                recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                RecipePhotoReader.Read read = RecipePhotoReader.read(getContext().getContentResolver(), recognizer, Uri.fromFile(photo),
+                    RecipePhotoReader.MAX_CAMERA_BYTES, TimeUnit.SECONDS.toNanos(45));
+                if (RecipePhotoReader.FAILURE_MEMORY.equals(read.failure)) { call.reject("This photo needs too much memory. Try again with a smaller photo, or choose an image instead."); return; }
+                if (read.failed()) { call.reject("That photo couldn't be read. Try again, or choose an image instead."); return; }
+                texts.put(read.text); covers.put(read.cover);
+                JSObject data = new JSObject(); data.put("texts", texts); data.put("covers", covers); call.resolve(data);
+            } catch (OutOfMemoryError e) { call.reject("This photo needs too much memory. Try again with a smaller photo, or choose an image instead."); }
+            catch (Exception e) { call.reject("That photo couldn't be read. Try again, or choose an image instead."); }
+            finally { if (recognizer != null) recognizer.close(); photo.delete(); scanning.set(false); }
+        });
+    }
+    private void deletePendingPhoto() {
+        if (pendingPhotoPath != null) new File(pendingPhotoPath).delete();
+        pendingPhotoPath = null;
+    }
+    @Override protected Bundle saveInstanceState() {
+        Bundle state = super.saveInstanceState();
+        if (state != null && pendingPhotoPath != null) state.putString("pendingPhoto", pendingPhotoPath);
+        return state;
+    }
+    @Override protected void restoreState(Bundle state) {
+        super.restoreState(state);
+        pendingPhotoPath = state == null ? null : state.getString("pendingPhoto");
     }
     /** Measures the share of the frame covered by recognized text blocks. */
     private static double textCoverage(Text recognized, int width, int height) {
@@ -416,7 +503,7 @@ public class LocalCookbookPlugin extends Plugin {
                 Bitmap frame = null;
                 Task<Text> pending = null;
                 try {
-                    frame = videoFrame(retriever, timeMs * 1000L);
+                    frame = VideoFrameReader.frame(retriever, timeMs * 1000L, 1280);
                     if (frame == null) continue;
                     String cover = CoverImage.dataUrl(frame);
                     if (cover.isEmpty() || !seen.add(cover)) continue;
@@ -462,24 +549,32 @@ public class LocalCookbookPlugin extends Plugin {
                 if (duration <= 0 || duration > 300000) { call.reject("Choose a video no longer than 5 minutes."); return; }
                 // Keep the title card and each caption as separate timed frames, so headings
                 // from one card do not change how later frames are parsed. The sample list
-                // already includes the opening title and stays within the parser's 24-frame cap.
+                // includes the opening title and an early ingredient card, within the 24-frame cap.
                 Set<String> lines = new LinkedHashSet<>(); JSArray frames = new JSArray();
-                int characters = 0; boolean incomplete = false; String previous = "";
+                int characters = 0; boolean incomplete = false; String previous = "", previousEnhanced = "";
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
                 for (long timeMs : VideoTextSamples.times(0, duration)) {
                     long remaining = deadline - System.nanoTime();
                     if (remaining <= 0) { incomplete = true; break; }
                     Bitmap frame = null; Task<Text> pending = null;
                     try {
-                        frame = videoFrame(retriever, timeMs * 1000L);
+                        frame = VideoFrameReader.frame(retriever, timeMs * 1000L);
                         if (frame == null) continue;
                         pending = recognizer.process(InputImage.fromBitmap(frame, 0));
-                        String text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(20)), TimeUnit.NANOSECONDS).getText().trim();
-                        if (text.isEmpty() || text.equals(previous)) continue;
-                        if (text.length() > 8000 || characters + text.length() > 24000) { incomplete = true; break; }
-                        JSObject value = new JSObject(); value.put("startMs", timeMs); value.put("text", text); frames.put(value);
-                        characters += text.length(); previous = text;
-                        for (String line : text.split("\n")) {
+                        String text = VideoFrameReader.elements(Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(20)), TimeUnit.NANOSECONDS));
+                        // The contrast pass sharpens white captions and amount cards laid over busy
+                        // backgrounds; it only runs on frames that already hold readable text.
+                        long left = deadline - System.nanoTime();
+                        String enhanced = text.isEmpty() || left <= 0 ? "" : VideoFrameReader.contrastRead(recognizer, frame, Math.min(left, TimeUnit.SECONDS.toNanos(20)));
+                        if (enhanced.equals(text)) enhanced = "";
+                        if (text.isEmpty() && enhanced.isEmpty()) continue;
+                        if (text.equals(previous) && enhanced.equals(previousEnhanced)) continue;
+                        if (text.length() > 8000 || enhanced.length() > 8000 || characters + text.length() + enhanced.length() > 24000) { incomplete = true; break; }
+                        JSObject value = new JSObject(); value.put("startMs", timeMs); value.put("text", text);
+                        if (!enhanced.isEmpty()) value.put("enhanced", enhanced);
+                        frames.put(value);
+                        characters += text.length() + enhanced.length(); previous = text; previousEnhanced = enhanced;
+                        for (String line : (text + "\n" + enhanced).split("\n")) {
                             String clean = line.trim();
                             if (!clean.isEmpty()) lines.add(clean);
                         }
@@ -619,7 +714,9 @@ public class LocalCookbookPlugin extends Plugin {
                 if (video != null) {
                     JSArray frames = new JSArray();
                     for (VideoTextReader.Frame frame : video.frames) {
-                        JSObject value = new JSObject(); value.put("startMs", frame.startMs); value.put("text", frame.text); frames.put(value);
+                        JSObject value = new JSObject(); value.put("startMs", frame.startMs); value.put("text", frame.text);
+                        if (!frame.enhanced.isEmpty()) value.put("enhanced", frame.enhanced);
+                        frames.put(value);
                     }
                     data.put("videoFrames", frames); data.put("videoTextIncomplete", video.incomplete); data.put("videoTextMessage", video.message);
                 }
@@ -633,7 +730,7 @@ public class LocalCookbookPlugin extends Plugin {
             }
         });
     }
-    @Override protected void handleOnPause() { recipeAi.setForeground(false); }
-    @Override protected void handleOnResume() { recipeAi.setForeground(true); }
-    @Override protected void handleOnDestroy() { recipeAi.close(); worker.execute(() -> database.close()); worker.shutdown(); }
+    @Override protected void handleOnPause() { recipeAi.setForeground(false); qwen.setForeground(false); }
+    @Override protected void handleOnResume() { recipeAi.setForeground(true); qwen.setForeground(true); }
+    @Override protected void handleOnDestroy() { recipeAi.close(); qwen.close(); worker.execute(() -> database.close()); worker.shutdown(); }
 }

@@ -45,25 +45,127 @@ function instructionStart(line: string): number {
   return -1;
 }
 
-const duration = String.raw`(?:\d+(?:\.\d+)?(?:\s+\d+\/\d+)?|\d*\s*[\u00bc\u00bd\u00be]|a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*[-\u2013\u2014]\s*\d+(?:\.\d+)?)?\s+(?:hours?|hrs?\.?|minutes?|mins?\.?|seconds?|secs?\.?)(?:\s*(?:and\s+)?\d+\s+(?:minutes?|mins?\.?|seconds?|secs?\.?))?`;
+const durationAmount = String.raw`(?:\d+(?:\.\d+)?(?:\s+\d+\/\d+)?|\d*\s*[\u00bc\u00bd\u00be]|a|an|one|two|three|four|five|six|seven|eight|nine|ten)`;
+const durationUnit = String.raw`(?:hours?|hrs?\.?|minutes?|mins?\.?|seconds?|secs?\.?)`;
+const durationSubUnit = String.raw`(?:minutes?|mins?\.?|seconds?|secs?\.?)`;
+const duration = String.raw`${durationAmount}(?:\s*[-\u2013\u2014]\s*\d+(?:\.\d+)?)?\s+${durationUnit}(?:\s*(?:and\s+)?\d+\s+${durationSubUnit})?`;
+const durationPattern = new RegExp(String.raw`^(${durationAmount})(?:\s*[-\u2013\u2014]\s*(\d+(?:\.\d+)?))?\s+(${durationUnit})(?:\s*(?:and\s+)?(\d+)\s+(${durationSubUnit}))?$`, "i");
+const durationWords: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const durationFractions: Record<string, number> = { "\u00bc": 0.25, "\u00bd": 0.5, "\u00be": 0.75 };
+
+function amountValue(value: string): number | null {
+  const text = value.trim().toLowerCase();
+  const word = durationWords[text];
+  if (typeof word === "number") return word;
+  const mixed = text.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  const fraction = text.match(/^(\d*)\s*([\u00bc\u00bd\u00be])$/);
+  const part = fraction ? durationFractions[fraction[2]] : undefined;
+  if (fraction && part !== undefined) return Number(fraction[1] || 0) + part;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+function unitSeconds(unit: string): number {
+  const first = unit.toLowerCase()[0];
+  return first === "h" ? 3600 : first === "m" ? 60 : 1;
+}
+
+/** Seconds for one written duration ("2-3 minutes", "1 hour 30 minutes", "a minute"). */
+function durationSeconds(value: string): { low: number; high: number } | null {
+  const match = value.match(durationPattern);
+  if (!match) return null;
+  const low = amountValue(match[1]);
+  const high = match[2] ? Number(match[2]) : low;
+  if (low === null || high === null || !Number.isFinite(high)) return null;
+  const unit = unitSeconds(match[3]);
+  const extra = match[4] ? Number(match[4]) * unitSeconds(match[5]) : 0;
+  return { low: low * unit + extra, high: high * unit + extra };
+}
+
+function formatSum(low: number, high: number): string {
+  const a = Math.round(low), b = Math.round(high);
+  const amount = (value: number) => String(Math.round(value * 100) / 100);
+  if (b < 60) return a === b ? `${a} second${a === 1 ? "" : "s"}` : `${a}-${b} seconds`;
+  if (b < 3600 || a % 60 !== 0 || b % 60 !== 0) {
+    if (a % 60 === 0 && b % 60 === 0) {
+      const from = a / 60, to = b / 60;
+      return from === to ? `${to} minute${to === 1 ? "" : "s"}` : `${from}-${to} minutes`;
+    }
+    const from = amount(a / 60), to = amount(b / 60);
+    return from === to ? `${to} minute${Number(to) === 1 ? "" : "s"}` : `${from}-${to} minutes`;
+  }
+  const withHours = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600), minutes = (seconds % 3600) / 60;
+    const hourText = `${hours} hour${hours === 1 ? "" : "s"}`;
+    return minutes ? `${hourText} ${minutes} minute${minutes === 1 ? "" : "s"}` : hourText;
+  };
+  if (a === b) return withHours(a);
+  return a % 3600 === 0 && b % 3600 === 0 ? `${a / 3600}-${b / 3600} hours` : `${a / 60}-${b / 60} minutes`;
+}
 
 export function recipeTime(text: string, steps: string[]): string {
   const tidy = (value: string) => value.trim().replace(/\.$/, "");
-  const explicit = text.match(new RegExp(String.raw`\b(?:total time|ready in|takes)\s*:?\s*(${duration})`, "i"));
+  // Phone OCR sometimes reads a printed "1" as "l", "I" or "L" before a time unit ("l minute", "l hour").
+  const fixOcrOnes = (value: string) => value.replace(/(^|[^\p{L}\p{N}])[lIL]\s+(?=(?:hours?|hrs?\.?|minutes?|mins?\.?|seconds?|secs?\.?)\b)/gu, (_, lead: string) => `${lead}1 `);
+  const header = fixOcrOnes(text);
+  const explicit = header.match(new RegExp(String.raw`\b(?:total time|ready in|takes)\s*:?\s*(${duration})`, "i"));
   if (explicit) return tidy(explicit[1]);
-  const cookLabel = text.match(new RegExp(String.raw`\bcook(?:ing)? time\s*:?\s*(${duration})`, "i"));
+  const cookLabel = header.match(new RegExp(String.raw`\bcook(?:ing)? time\s*:?\s*(${duration})`, "i"));
   if (cookLabel) return `Cook: ${tidy(cookLabel[1])}`;
-  const instructions = steps.join("\n");
+  const lines = steps.map(fixOcrOnes);
+  const instructions = lines.join("\n");
   const settings = Array.from(instructions.matchAll(new RegExp(String.raw`\b(LOW|HIGH)\s+(?:for\s+)?(${duration})|(${duration})\s+(?:on\s+)?(LOW|HIGH)\b`, "gi")), match => `${(match[1] || match[4]).toUpperCase()}: ${tidy(match[2] || match[3])}`);
   if (settings.length) {
     const options = [...new Set(settings)].join(" or ");
     return options.length <= 80 ? options : "See heat-setting times in steps";
   }
-  const cooking = Array.from(instructions.matchAll(new RegExp(String.raw`\b(air fry|pressure cook|slow cook|cook|bake|roast|fry|simmer|steam|boil|grill|microwave)\b[^\n.!?]{0,140}?\bfor\s+(?:about\s+)?(${duration})`, "gi")), match => `${match[1][0].toUpperCase()}${match[1].slice(1).toLowerCase()}: ${tidy(match[2])}`);
+  const cooking = new RegExp(String.raw`\b(air fry|pressure cook|slow cook|cook|bake|roast|fry|simmer|steam|boil|grill|microwave)\b([^\n.!?]{0,140}?)\bfor\s+(?:about\s+)?(${duration})`, "gi");
+  const turning = /\b(?:flip|invert|turn)\b(?!\s+(?:off|on|down|up|out|the\s+(?:heat|oven)\b))/i;
+  const longer = /\b(?:more|longer)\b/i;
+  const continuationObject = /^(?:|it|them|each|each one|each side|both|all|the other side|other side|it again|them again)$/i;
+  const newBatch = /\b(?:(?:next|second|another|new|fresh)\s+(?:batch|half|lot)|remaining|the rest)\b/i;
+  const named: string[] = [];
+  const groups: Array<{ label: string; text: string; low: number; high: number; count: number }> = [];
+  let previousVerb = "";
+  let previousObject = "";
+  for (const line of lines) {
+    let previousEnd = 0;
+    for (const match of line.matchAll(cooking)) {
+      const verb = match[1];
+      const object = match[2].trim().toLowerCase().replace(/\s+/g, " ");
+      const value = tidy(match[3]);
+      const start = match.index ?? 0;
+      const end = start + match[0].length;
+      const sentenceStart = Math.max(previousEnd, line.lastIndexOf(".", start - 1) + 1, line.lastIndexOf("!", start - 1) + 1, line.lastIndexOf("?", start - 1) + 1);
+      const before = line.slice(sentenceStart, start);
+      const after = line.slice(end).split(/[.!?]/)[0].slice(0, 24);
+      const label = `${verb[0].toUpperCase()}${verb.slice(1).toLowerCase()}`;
+      named.push(`${label}: ${value}`);
+      const seconds = durationSeconds(value);
+      const last = groups[groups.length - 1];
+      const sameObject = !object || continuationObject.test(object) || object === previousObject;
+      // Flipping or turning the food for another cooking stretch (or cooking the same food "more") adds to the same cook.
+      const continues = previousVerb.toLowerCase() === verb.toLowerCase() && seconds !== null
+        && !newBatch.test(`${before} ${object}`)
+        && (turning.test(before) || (sameObject && longer.test(after)));
+      if (continues && last && last.label === label && Number.isFinite(last.low)) {
+        last.low += seconds.low;
+        last.high += seconds.high;
+        last.count += 1;
+      } else {
+        groups.push({ label, text: value, low: seconds ? seconds.low : NaN, high: seconds ? seconds.high : NaN, count: 1 });
+      }
+      previousVerb = verb;
+      previousObject = object;
+      previousEnd = end;
+    }
+  }
   const durations = Array.from(instructions.matchAll(new RegExp(String.raw`\b${duration}\b`, "gi")), match => tidy(match[0]));
-  const named = [...new Set(cooking)].join("; ");
+  const namedText = [...new Set(named)].join("; ");
+  const display = [...new Set(groups.map(group => `${group.label}: ${group.count > 1 ? formatSum(group.low, group.high) : group.text}`))].join("; ");
   // Step times are not a total: preparation, waiting and simultaneous tasks must not be summed.
-  const times = durations.every(value => named.includes(value)) ? named : durations.length ? `Steps: ${[...new Set(durations)].join("; ")}` : "";
+  const times = durations.every(value => namedText.includes(value)) ? display : durations.length ? `Steps: ${[...new Set(durations)].join("; ")}` : "";
   return times.length <= 80 ? times : "See cooking times in steps";
 }
 

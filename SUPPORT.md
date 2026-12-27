@@ -4,20 +4,22 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Get started
 
-1. Download the [0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. The APK includes the expanded help and Basic speech download button described below. Most people do not need to build source code.
+1. Download the [0.2.16-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.16-preview/Dishweaver-Android-0.2.16-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.16-preview). See [build notes](docs/RELEASE-0.2.16-preview.md) for verification and limitations. The APK includes **Take photo**, the **Qwen fallback** and the expanded help described below. Most people do not need to build source code.
 2. Back up your recipes before updating. The app stores them in a local database on the phone.
 3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
-4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.
+4. Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe with **Read recipe image** → **Take photo**, or choose screenshots, images or a saved video of the recipe.
 5. For a saved video, use **Read video text**. After the scan, choose a recipe photo from three frames; frames with less on-screen text come first.
 
 ## Phone AI (optional)
 
-Phone AI uses on-device Gemini Nano to analyze source-supported recipe text and split run-together ingredient lists. It is off until you turn it on. **The APK does not include Nano's model data. Download it before use unless Phone AI already says Installed and ready.**
+Phone AI uses on-device Gemini Nano or the optional Qwen fallback to analyze source-supported recipe text and split run-together ingredient lists. It is off until you turn it on. **The APK does not include Nano's model data. Download it before use unless Phone AI already says Installed and ready.**
 
 1. Tap the chip icon (**Phone AI settings**) in the top bar.
 2. The dialog checks readiness when opened; **Check again** refreshes it. If **Model download needed** is shown, tap **Download model** under **Gemini Nano download** and keep Dishweaver open. Wi-Fi is recommended; allow enough storage.
 3. Wait for **Installed and ready**. A 100% download can still be preparing. If already ready, skip the download.
 4. **Run device test** is recommended. Then turn on **Automatic analysis** separately; downloading or testing does not turn it on.
+
+In 0.2.16-preview, phones without ready Nano can explicitly download **Qwen (1.12 GB)** in **Qwen fallback**, wait through verification, then **Test Qwen** before enabling Automatic analysis. The 0.2.15-preview APK has no Qwen fallback. S24 Ultra validation is pending; see [the test checklist](docs/QWEN-S24-TEST.md).
 
 See the [complete Phone AI guide](docs/PHONE-AI-SETUP.md), including separate Advanced/Basic speech setup. The expanded help and Basic download control are included in 0.2.15-preview. Caption parsing, bundled OCR and saved recipes work without Nano. Nano support depends on the phone's Android/AICore configuration, not just the app's Android 8 minimum. No Developer options, USB debugging, Gemini assistant app or API key is required.
 
@@ -27,7 +29,7 @@ Speech readiness is checked separately in **Speech recognition → Check speech*
 
 - **Internet**: used for imports, requested model downloads and optional Family Command Center sync.
 - **Audio access**: requested only when speech transcription is used on a post's own audio. The app does not record from the microphone.
-- **Camera**: optional; used only for the Family Command Center QR scanner. You can deny it and type the pairing code instead.
+- **Camera**: optional; used for the Family Command Center QR scanner and for **Take photo** in **Read recipe image** when importing a recipe from a photo. Both stay on the phone. You can deny it, choose an image from files, and type the pairing code instead.
 - **Vibrate**: used for cook timers; Android does not show a prompt for it.
 
 No account, contacts, location or storage permission is needed.

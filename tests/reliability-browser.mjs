@@ -29,7 +29,7 @@ async function nativeContext(speech, setup={}) {
     const html='<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+JSON.stringify({__DEFAULT_SCOPE__:{'webapp.video-detail':{itemInfo:{itemStruct:post}}}})+'</script>';
     window.Capacitor={
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanVideo','readPublicPost','readPostImages','transcribeMedia','exportBackup','requestSpeechPermission','analyzeRecipe','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanVideo','readPublicPost','readPostImages','transcribeMedia','exportBackup','requestSpeechPermission','aiStatus','analyzeRecipe','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]},
       ],
       nativeCallback:()=>Promise.resolve('test-listener'),
@@ -52,6 +52,7 @@ async function nativeContext(speech, setup={}) {
         }
         if(method==='fetchCoverImage')return {cover:''};
         if(method==='readPublicPost')return {text:setup.publicCaption??setup.caption??'Milk pudding',method:'caption',sourceUrl:source};
+        if(method==='aiStatus')return {status:'available'};
         if(method==='analyzeRecipe'){if(window.testAiFailure)throw new Error(window.testAiFailure);return {json:window.testAiJson};}
         if(method==='transcribeMedia')return speech;
         if(method==='requestSpeechPermission')return {granted:true};

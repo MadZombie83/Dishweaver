@@ -18,14 +18,20 @@ final class ImageTextReader {
         while ((width + sample - 1) / sample > 2048 || (height + sample - 1) / sample > 2048) sample *= 2;
         return sample;
     }
+    /** Chosen screenshots and photos stay under 10 MB. */
+    static final long MAX_PICKED_BYTES = 10000000L;
     static Bitmap read(ContentResolver resolver, Uri uri) throws IOException {
+        return read(resolver, uri, MAX_PICKED_BYTES);
+    }
+    static Bitmap read(ContentResolver resolver, Uri uri, long maxBytes) throws IOException {
+        if (maxBytes <= 0) throw new IOException("Unsupported image size limit");
         if (!"content".equals(uri.getScheme()) && !"file".equals(uri.getScheme())) throw new IOException("Unsupported file URI");
         byte[] bytes;
         try (InputStream input = resolver.openInputStream(uri); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             if (input == null) throw new IOException("Unavailable image");
             byte[] chunk = new byte[8192]; int count;
             while ((count = input.read(chunk)) != -1) {
-                if (output.size() + count > 10000000) throw new IOException("Image exceeds 10 MB");
+                if (output.size() + (long) count > maxBytes) throw new IOException("Image exceeds size limit");
                 output.write(chunk, 0, count);
             }
             bytes = output.toByteArray();

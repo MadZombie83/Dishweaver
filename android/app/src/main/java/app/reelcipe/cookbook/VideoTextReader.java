@@ -2,7 +2,6 @@ package app.reelcipe.cookbook;
 
 import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
-import android.os.Build;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
@@ -20,7 +19,8 @@ final class VideoTextReader {
     static final class Frame {
         final long startMs;
         final String text;
-        Frame(long startMs, String text) { this.startMs = startMs; this.text = text; }
+        final String enhanced;
+        Frame(long startMs, String text, String enhanced) { this.startMs = startMs; this.text = text; this.enhanced = enhanced; }
     }
     static final class Result {
         final List<Frame> frames = new ArrayList<>();
@@ -39,24 +39,26 @@ final class VideoTextReader {
             recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
             int characters = 0;
-            String previous = "";
+            String previous = "", previousEnhanced = "";
             for (long timeMs : times) {
                 long remaining = deadline - System.nanoTime();
                 if (remaining <= 0) throw new IllegalStateException("The video text scan reached its time limit.");
-                Bitmap frame = Build.VERSION.SDK_INT >= 27
-                    ? retriever.getScaledFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST, 1280, 1280)
-                    : retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST);
+                Bitmap frame = VideoFrameReader.frame(retriever, timeMs * 1000L);
                 if (frame == null) { result.incomplete = true; continue; }
                 Task<Text> pending = null;
                 try {
                     pending = recognizer.process(InputImage.fromBitmap(frame, 0));
-                    String text = Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(15)), TimeUnit.NANOSECONDS).getText().trim();
-                    if (text.isEmpty() || text.equals(previous)) continue;
-                    if (text.length() > 8000 || characters + text.length() > 24000) {
+                    String text = VideoFrameReader.elements(Tasks.await(pending, Math.min(remaining, TimeUnit.SECONDS.toNanos(15)), TimeUnit.NANOSECONDS));
+                    long left = deadline - System.nanoTime();
+                    String enhanced = text.isEmpty() || left <= 0 ? "" : VideoFrameReader.contrastRead(recognizer, frame, Math.min(left, TimeUnit.SECONDS.toNanos(15)));
+                    if (enhanced.equals(text)) enhanced = "";
+                    if (text.isEmpty() && enhanced.isEmpty()) continue;
+                    if (text.equals(previous) && enhanced.equals(previousEnhanced)) continue;
+                    if (text.length() > 8000 || enhanced.length() > 8000 || characters + text.length() + enhanced.length() > 24000) {
                         result.incomplete = true; result.message = "The video text scan reached its text limit; some printed details may be missing."; break;
                     }
-                    result.frames.add(new Frame(timeMs, text));
-                    characters += text.length(); previous = text;
+                    result.frames.add(new Frame(timeMs, text, enhanced));
+                    characters += text.length() + enhanced.length(); previous = text; previousEnhanced = enhanced;
                 } finally {
                     // A timeout does not cancel ML Kit's access to this bitmap.
                     if (pending == null || pending.isComplete()) frame.recycle();

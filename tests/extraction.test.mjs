@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractCaption, findStructuredRecipe, structuredSteps, draftFromPostParts, slideRecipeTitle, draftsFromSlides } from '../src/lib/extract.ts';
+import { extractCaption, findStructuredRecipe, structuredSteps, draftFromPostParts, slideRecipeTitle, draftsFromSlides, recipeTime } from '../src/lib/extract.ts';
 import { facebookPostCaption } from '../src/lib/facebook.ts';
 import { parseVideoUrl } from '../src/lib/platforms.ts';
 import { recipeSchema, sampleCaption } from '../src/lib/recipe.ts';
@@ -232,6 +232,27 @@ test('explicit total time takes priority; component durations are not added or m
   assert.equal(extractCaption('Total time: 1 hour 30 minutes\n'+text).time,'1 hour 30 minutes');
   assert.equal(extractCaption('Cook time: 20-25 minutes\n'+text).time,'Cook: 20-25 minutes');
   assert.equal(extractCaption('Total time: 1.5 hours\n'+text).time,'1.5 hours');
+});
+
+test('flipping the food and cooking it again adds both stretches, including phone OCR l for 1', () => {
+  const card = 'Honey Oat Pancakes\nIngredients\n1 1/2 cups flour\n2 eggs\nInstructions\nPour 1/4 cup batter for each pancake. Cook for 2 minutes, until bubbles form. Flip and cook for 1 minute more, until golden brown. Serve warm with extra honey.';
+  assert.equal(extractCaption(card).time, 'Cook: 3 minutes');
+  // Steps from the phone camera's OCR of the printed card: ML Kit read "1 minute" as "l minute".
+  assert.equal(recipeTime('', ['Pour l/4 cup batter for each pancake.', 'Cook for 2 minutes,', 'until bubbles form.', 'Flip and cook for l minute more, until golden brown.', 'Serve warm with extra honey.']), 'Cook: 3 minutes');
+  assert.equal(recipeTime('', ['Cook for 3 minutes.', 'Flip and cook for 2 minutes.']), 'Cook: 5 minutes');
+  assert.equal(recipeTime('', ['Cook for 2-3 minutes.', 'Flip and cook for 1-2 minutes more.']), 'Cook: 3-5 minutes');
+  assert.equal(recipeTime('', ['Roast for 1 hour.', 'Turn and roast for 30 minutes more.']), 'Roast: 1 hour 30 minutes');
+  assert.equal(recipeTime('', ['Cook the pancakes for 2 minutes.', 'Flip and cook the other side for 1 minute.']), 'Cook: 3 minutes');
+  assert.equal(recipeTime('', ['Cook for 2 minutes.', 'Cook it for 1 minute more.']), 'Cook: 3 minutes');
+  // A named new food or batch does not continue the cook, even with "more".
+  assert.equal(recipeTime('', ['Cook the bacon for 5 minutes.', 'Turn off the heat and cook the eggs for 2 minutes more.']), 'Cook: 5 minutes; Cook: 2 minutes');
+  assert.equal(recipeTime('', ['Cook for 2 minutes.', 'Cook the next batch for 3 minutes more.']), 'Cook: 2 minutes; Cook: 3 minutes');
+  // Different cooking verbs, and durations outside a cook, are left alone as before.
+  assert.equal(recipeTime('', ['Cook for 2 minutes.', 'Bake for 1 minute more.']), 'Cook: 2 minutes; Bake: 1 minute');
+  assert.equal(recipeTime('', ['Cook for 2 minutes.', 'Flip and cook for 1 minute more.', 'Rest for 5 minutes.']), 'Steps: 2 minutes; 1 minute; 5 minutes');
+  // The OCR text from the photographed card gives the same result end to end.
+  const ocr = 'HONEY OAT PANCAKES\nServes 4 | Prep 10 minutes | Cook 15 minutes\nINGREDIENTS\n1 1/2 cups all-purpose flour\n2 eggs\nINSTRUCTIONS\n1. Whisk the flour and eggs in a\nlarge bowl.\n2. Pour l/4 cup batter for each pancake. Cook for 2 minutes,\nuntil bubbles form.\n3. Flip and cook for l minute more, until golden brown.\n4. Serve warm with extra honey.';
+  assert.equal(extractCaption(ocr).time, 'Cook: 3 minutes');
 });
 
 test('slide title selection rejects interface text and ingredient lines and joins split title lines', () => {
