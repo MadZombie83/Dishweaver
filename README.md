@@ -22,18 +22,20 @@ Most users do not need source code or build tools.
 - Choose a recipe photo from three saved-video frames; frames with less on-screen text come first.
 - Save, edit, sort and filter recipes by category in a local cookbook that works offline.
 - Optional sync with Family Command Center for households that use it.
-- Optional Phone AI with on-device Gemini Nano; no account or cloud AI service is needed.
+- Optional Phone AI with Gemini Nano and a downloadable local Qwen fallback; no account or cloud AI service is needed.
 
 ## Phone AI and permissions
 
-Phone AI is optional and off until you turn it on. Gemini Nano analyzes recipe text locally, including source-supported missing details and run-together ingredient lists. There is no hosted AI fallback. **Installing the APK does not install Nano's model data: download it before use unless Phone AI already says Installed and ready.**
+Phone AI is optional and off until you turn it on. Gemini Nano or the optional Qwen fallback analyzes recipe text locally, including source-supported missing details and run-together ingredient lists. There is no hosted AI fallback. **Installing the APK does not install Nano's model data: download it before use unless Phone AI already says Installed and ready.**
 
 1. Tap the chip icon (**Phone AI settings**) in the top bar.
 2. Readiness is checked when the dialog opens; **Check again** refreshes it. If **Model download needed** is shown, tap **Download model** in the Gemini Nano section and keep Dishweaver open. Wi-Fi is recommended; model size varies.
 3. Wait for **Installed and ready**; 100% downloaded can still mean the model is preparing. If already ready, skip the download.
 4. **Run device test** is recommended, then turn on **Automatic analysis**. Downloading and testing do **not** enable that switch; it is a separate opt-in.
 
-Caption parsing, bundled OCR and the saved cookbook work without Nano. The app's Android 8 minimum does not guarantee Nano support. No Developer options, USB debugging, Gemini assistant app or API key is required for this setup. Follow [the complete Phone AI guide](docs/PHONE-AI-SETUP.md) for troubleshooting and separate Advanced/Basic speech downloads. Nano being ready does not mean speech is ready; downloading Nano cannot unlock blocked media.
+If Nano is unavailable, open **Qwen fallback**, tap **Download Qwen (1.12 GB)**, wait for **Qwen installed and ready**, then **Test Qwen** and enable **Automatic analysis**. Allow at least 1.4 GB free storage. Nano is preferred when ready; otherwise installed Qwen is used. Qwen requires a supported 64-bit phone with at least 6 GiB RAM in this preview. **S24 Ultra testing is pending**; see [the tester checklist](docs/QWEN-S24-TEST.md). Qwen is not bundled in the APK or recipe backups.
+
+Caption parsing, bundled OCR and the saved cookbook work without either recipe-AI engine. The app's Android 8 minimum does not guarantee Nano support. No Developer options, USB debugging, Gemini assistant app or API key is required for this setup. Follow [the complete Phone AI guide](docs/PHONE-AI-SETUP.md) for troubleshooting and separate Advanced/Basic speech downloads. Nano being ready does not mean speech is ready; downloading Nano cannot unlock blocked media.
 
 The expanded guided help and Basic speech download control are included in 0.2.15-preview. In 0.2.14-preview, the Advanced speech button was labelled **Download speech model**, and the Basic download button was absent.
 
@@ -59,6 +61,8 @@ not mean zero network traffic or zero SDK analytics. See
 ## License
 
 Dishweaver-owned code is **source-available proprietary software**, not open source. The app is free to use for households, churches, schools and organizational cookbooks. You may inspect source and build the app for your own permitted use. Redistribution, resale and rebranding require separate permission. See [LICENSE.txt](LICENSE.txt). Third-party components remain under their own licenses.
+
+The Qwen implementation is in **0.2.16** source. Build and architecture details are in [Qwen development](docs/QWEN-DEVELOPMENT.md). The published APK link above remains 0.2.15 until a new preview is released.
 
 ## Current preview
 

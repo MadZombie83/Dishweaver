@@ -49,6 +49,7 @@ import java.util.zip.GZIPInputStream;
 @CapacitorPlugin(name = "LocalCookbook", permissions = { @Permission(alias = "audio", strings = { Manifest.permission.RECORD_AUDIO }) })
 public class LocalCookbookPlugin extends Plugin {
     private CookbookDatabase database;
+    private QwenRecipeAi qwen;
     private final OnDeviceRecipeAi recipeAi = new OnDeviceRecipeAi();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean scanning = new AtomicBoolean(false);
@@ -57,6 +58,7 @@ public class LocalCookbookPlugin extends Plugin {
     private String userAgent;
     @Override public void load() {
         database = new CookbookDatabase(getContext());
+        qwen = new QwenRecipeAi(getContext());
         userAgent = WebSettings.getDefaultUserAgent(getContext());
         SourceAudio.cleanStale(getContext());
         receive(getActivity().getIntent());
@@ -324,6 +326,12 @@ public class LocalCookbookPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT); intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("video/*");
         try { startActivityForResult(call, intent, "videoResult"); } catch (Exception e) { scanning.set(false); call.reject("A video picker isn't available on this device."); }
     }
+    @PluginMethod public void qwenStatus(PluginCall call) { qwen.check(call); }
+    @PluginMethod public void downloadQwen(PluginCall call) { qwen.download(call, data -> notifyListeners("qwenDownload", data)); }
+    @PluginMethod public void removeQwen(PluginCall call) { qwen.remove(call); }
+    @PluginMethod public void cancelQwen(PluginCall call) { qwen.cancel(); call.resolve(); }
+    @PluginMethod public void analyzeQwenRecipe(PluginCall call) { qwen.analyze(call); }
+    @PluginMethod public void analyzeQwenSections(PluginCall call) { qwen.sections(call); }
     @PluginMethod public void aiStatus(PluginCall call) { recipeAi.check(call); }
     @PluginMethod public void downloadAi(PluginCall call) { recipeAi.download(call, data -> notifyListeners("aiDownload", data)); }
     @PluginMethod public void analyzeRecipe(PluginCall call) { recipeAi.analyze(call); }
@@ -633,7 +641,7 @@ public class LocalCookbookPlugin extends Plugin {
             }
         });
     }
-    @Override protected void handleOnPause() { recipeAi.setForeground(false); }
-    @Override protected void handleOnResume() { recipeAi.setForeground(true); }
-    @Override protected void handleOnDestroy() { recipeAi.close(); worker.execute(() -> database.close()); worker.shutdown(); }
+    @Override protected void handleOnPause() { recipeAi.setForeground(false); qwen.setForeground(false); }
+    @Override protected void handleOnResume() { recipeAi.setForeground(true); qwen.setForeground(true); }
+    @Override protected void handleOnDestroy() { recipeAi.close(); qwen.close(); worker.execute(() -> database.close()); worker.shutdown(); }
 }

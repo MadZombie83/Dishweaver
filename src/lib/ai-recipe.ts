@@ -13,7 +13,15 @@ const responseSchema = z.object({
 }).strict();
 const normalize = (value: string) => value.replace(/\s+/g, " ").trim();
 
-export function draftFromAiResponse(json: string, original: Draft): Draft {
+function statedServings(source: string, value: string): string {
+  if (!value) return "";
+  // An ingredient's "1" is a source excerpt, but is not evidence of one serving.
+  const labels = source.matchAll(/\b(?:serves|servings?(?: size)?|yields?|makes|feeds)\b[ \t]*:?[ \t]*[^\n.!?]{1,60}/gi);
+  for (const label of labels) if (normalize(label[0]).includes(normalize(value))) return value;
+  return "";
+}
+
+export function draftFromAiResponse(json: string, original: Draft, engine: "nano" | "qwen" = "nano"): Draft {
   if (json.length > 24000 || !original.sourceText.trim() || original.sourceText.length > 12000) throw new Error("Phone AI returned an invalid recipe. The original text has been kept.");
   const trimmed = json.trim();
   const plain = trimmed.startsWith("```json\n") && trimmed.endsWith("```") ? trimmed.slice(8, -3).trim() : trimmed;
@@ -31,12 +39,12 @@ export function draftFromAiResponse(json: string, original: Draft): Draft {
   return {
     ...original,
     title: original.title && original.title !== "Untitled recipe" ? original.title : data.title || original.title,
-    servings: original.servings || data.servings,
+    servings: original.servings || statedServings(original.sourceText, data.servings),
     time: original.time || data.time,
     // Existing fields stay protected; a source-complete ingredient partition only adds line breaks.
     ingredients,
     steps,
-    method: `${original.method || "recipe text"}; on-device Gemini Nano`,
+    method: `${original.method || "recipe text"}; on-device ${engine === "qwen" ? "Qwen2.5" : "Gemini Nano"}`,
     warnings: recipeWarnings([...(original.warnings || []), ...(separated ? ingredientWarnings(ingredients) : []), "Phone AI selected excerpts from the source text. Recognition errors and missing details may remain. Check against the original before cooking."], ingredients, steps),
   };
 }

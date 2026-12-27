@@ -11,6 +11,8 @@ export const native = Capacitor.isNativePlatform();
 export type StoredRecipe = Recipe & { id: string; createdAt: number; updatedAt: number };
 export type PhoneAiStatus = { status: "available" | "downloadable" | "downloading" | "unavailable"; device: string; model: string };
 export type PhoneAiDownload = { totalBytes: number; downloadedBytes: number; complete: boolean };
+export type QwenStatus = PhoneAiStatus & { phase: string; totalBytes: number; downloadedBytes: number; storedBytes?: number };
+export type QwenDownload = PhoneAiDownload & { phase: "downloading" | "verifying" | "ready" };
 export type SpeechStatus = { status: string; mode: string; message?: string };
 export type SpeechDownload = { mode: string; downloadedBytes: number; totalBytes: number; complete: boolean };
 export type FccStatus = { configured: boolean; connected: boolean; baseUrl?: string; profileName?: string; householdName?: string; canEdit?: boolean; expired?: boolean };
@@ -45,12 +47,19 @@ interface NativeCookbook {
   analyzeRecipe(options: { text: string; ingredientText?: string }): Promise<{ json: string }>;
   analyzeSections(options: { segments: { startMs: number; text: string }[]; durationMs?: number }): Promise<{ json: string }>;
   cancelAi(): Promise<void>;
+  qwenStatus(): Promise<QwenStatus>;
+  downloadQwen(): Promise<QwenStatus>;
+  cancelQwen(): Promise<void>;
+  removeQwen(): Promise<QwenStatus>;
+  analyzeQwenRecipe(options: { text: string; ingredientText?: string }): Promise<{ json: string }>;
+  analyzeQwenSections(options: { segments: { startMs: number; text: string }[]; durationMs?: number }): Promise<{ json: string }>;
   speechStatus(options: { mode: number }): Promise<SpeechStatus>;
   downloadSpeech(options: { mode: number }): Promise<SpeechStatus>;
   requestSpeechPermission(): Promise<{ granted: boolean }>;
   transcribeMedia(options: { url: string; sourceUrl: string; readVideoText?: boolean; startMs?: number; endMs?: number }): Promise<SpeechTranscript>;
   addListener(event: "sharedRecipe", listener: () => void): Promise<PluginListenerHandle>;
   addListener(event: "aiDownload", listener: (progress: PhoneAiDownload) => void): Promise<PluginListenerHandle>;
+  addListener(event: "qwenDownload", listener: (progress: QwenDownload) => void): Promise<PluginListenerHandle>;
   addListener(event: "speechDownload", listener: (progress: SpeechDownload) => void): Promise<PluginListenerHandle>;
 }
 export const LocalCookbook = registerPlugin<NativeCookbook>("LocalCookbook");

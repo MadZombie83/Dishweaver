@@ -1,4 +1,4 @@
-# Phone AI: download and enable Gemini Nano
+# Phone AI: Nano and the Qwen fallback
 
 These instructions describe Dishweaver's Android setup controls. Installing the
 APK installs the app and SDK, **not Gemini Nano's model data**. That data must be
@@ -25,8 +25,8 @@ downloaded before Nano recipe analysis can run. If Phone AI already says
    it. This local preference can be turned off again in Phone AI.
 
 The in-app **Help & about → Help → Phone AI** section and the expandable
-**Step-by-step: download and enable Gemini Nano** guide in Phone AI use the same
-setup steps, bundled in the 0.2.15-preview APK. The older 0.2.14-preview APK
+**Step-by-step: set up phone AI** guide in Phone AI use the same
+setup steps in 0.2.16 source. The 0.2.15-preview APK has the Nano-only guide. The older 0.2.14-preview APK
 predates the expanded help; update to see it in the app.
 
 No Developer options, USB debugging, Gemini assistant app installation, Galaxy AI
@@ -35,6 +35,27 @@ is Dishweaver's opt-in, not a phone-wide Gemini switch. The Android 8 minimum
 for running the app does **not** guarantee Nano support; actual readiness depends
 on the phone and its Android/AICore configuration. The development browser preview
 cannot run Android Nano.
+
+## Qwen fallback when Nano is not ready
+
+Qwen is an optional separate recipe-text model in 0.2.16. In **Qwen fallback**,
+tap **Download Qwen (1.12 GB)** on Wi-Fi with at least 1.4 GB free storage.
+Keep Dishweaver open through download and verification until **Qwen installed
+and ready**. Use **Resume Qwen download** after interruption. This model must
+be downloaded even if another app already has Qwen or Gemini installed.
+
+Tap **Test Qwen** before enabling **Automatic analysis**. Testing saves nothing
+and does not enable the switch. Nano is preferred when available; otherwise
+an installed Qwen model is selected. Its actual use is recorded as
+`on-device Qwen2.5` in the extraction method. **Remove Qwen model** frees its
+weights while keeping saved recipes. It can be downloaded again.
+
+The preview supports Qwen on arm64-v8a and x86_64 devices with at least 6 GiB
+RAM. This is eligibility, not a tested-device guarantee. **S24 Ultra testing
+is pending**. Follow [the phone acceptance checklist](QWEN-S24-TEST.md).
+Qwen needs no account, cloud AI, API key, developer options or microphone
+permission. It analyzes available text; it does not unlock private/blocked
+videos. The one-time model download needs internet, but inference does not.
 
 ## Speech recognition has its own setup
 
@@ -47,7 +68,7 @@ Advanced. Advanced is preferred when ready; Basic is the fallback. One ready
 mode is sufficient; downloading both is not required.
 
 These are separate SDK readiness controls, not a guarantee that the engines never
-share Android-managed model data. The Automatic analysis switch controls Nano's
+share Android-managed model data. The Automatic analysis switch controls Nano/Qwen
 recipe-text analysis, not speech downloads or file transcription. The import
 pipeline can use a ready speech engine even with Automatic analysis off.
 
@@ -90,7 +111,7 @@ are separate from local inference. See [data and network use](../README.md#data-
 ## References and validation
 
 Setup was checked against `on-device-ai-settings.tsx`, `phone-ai-setup-steps.tsx`,
-`on-device-ai.ts`, `OnDeviceRecipeAi.java` and `SpeechBridge.kt` in the 0.2.15 source.
+`on-device-ai.ts`, `OnDeviceRecipeAi.java`, `QwenRecipeAi.java` and `SpeechBridge.kt` in the 0.2.16 source.
 Browser checks simulate native statuses/downloads; they do not establish real
 phone inference or model-download success. APK build and bundled-asset checks are
 recorded in [the 0.2.15 release notes](RELEASE-0.2.15-preview.md). SDK versions
