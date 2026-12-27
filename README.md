@@ -8,7 +8,7 @@ Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe, or
 
 ## Install
 
-**[Download the 0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). The APK includes the updated help below. See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. Back up your recipes before updating.
+**[Download the 0.2.16-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.16-preview/Dishweaver-Android-0.2.16-preview.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.16-preview). The APK includes **Take photo**, the **Qwen fallback** and the updated help below. See [build notes](docs/RELEASE-0.2.16-preview.md) for verification and limitations. Back up your recipes before updating.
 
 Dishweaver is an update to the existing Android app (package `app.reelcipe.cookbook`). Install it over the old version with `adb install -r`. Do not uninstall the app or clear its data, or your saved recipes will be lost.
 
@@ -17,6 +17,7 @@ Most users do not need source code or build tools.
 ## Features
 
 - Import recipes from TikTok, Instagram and Facebook links, from a photo taken with the phone camera, or from screenshots, images and saved videos on the phone.
+- Take a photo of a printed recipe with **Read recipe image** → **Take photo**. Text recognition runs on the phone, and the photo is kept as the draft cover.
 - Read printed recipe text in video frames and slides, and read spoken steps from the video's sound.
 - Read saved-video captions frame by frame. Each timed frame keeps its own headings, so an ingredients card does not turn later captions into ingredients, and a title-only card can name the dish.
 - Choose a recipe photo from three saved-video frames; frames with less on-screen text come first.
@@ -62,21 +63,21 @@ not mean zero network traffic or zero SDK analytics. See
 
 Dishweaver-owned code is **source-available proprietary software**, not open source. The app is free to use for households, churches, schools and organizational cookbooks. You may inspect source and build the app for your own permitted use. Redistribution, resale and rebranding require separate permission. See [LICENSE.txt](LICENSE.txt). Third-party components remain under their own licenses.
 
-The Qwen implementation is in **0.2.16** source. Build and architecture details are in [Qwen development](docs/QWEN-DEVELOPMENT.md). The published APK link above remains 0.2.15 until a new preview is released.
+The Qwen fallback and recipe photo capture are included in **0.2.16-preview**. Build and architecture details are in [Qwen development](docs/QWEN-DEVELOPMENT.md); [Qwen validation](docs/QWEN-VALIDATION.md) records the tests and limits.
 
 ## Current preview
 
-Current published preview: **0.2.15-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview) provides the APK and SHA256SUMS.txt. See [build notes](docs/RELEASE-0.2.15-preview.md) for validation scope. The 0.2.14 release remains historical. This is not a Google Play release.
+Current published preview: **0.2.16-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.16-preview) provides the APK and SHA256SUMS.txt. See [build notes](docs/RELEASE-0.2.16-preview.md) for validation scope. The 0.2.15 and 0.2.14 releases remain historical. This is not a Google Play release.
 
-Changes since 0.2.14-preview:
+Changes since 0.2.15-preview:
 
-- Saved-video imports keep the title card and each caption as separate timed frames. A title-only opening card can name a dish that is not in the built-in list, and later captions are not misread as ingredients.
-- The saved-video recipe photo picker offers three distinct frames and ranks frames with little or no on-screen text first.
-- If some sampled frames cannot be read, the draft keeps the readable text and warns that printed ingredients or steps may be missing.
-- Expanded Phone AI help explains the required Nano model download and the separate Automatic analysis switch. Speech setup now offers the existing Basic fallback download when that mode is downloadable.
-- Help describes local AI processing separately from source-platform requests, model setup, SDK diagnostics and optional household sync.
+- **Take photo** in **Read recipe image** opens the phone camera and reads printed recipe text on the phone. The photo stays as the draft cover. Camera access is optional: if you deny it, choose an image from files instead.
+- Saved-video text reading now also checks a high-contrast frame view for white on-screen text. It restores title words and amounts cut off by low contrast, and it does not mix two different dishes.
+- Cook time adds a flipped cooking stretch to the same cook. For example, 2 minutes plus "flip and cook for 1 minute more" gives **Cook: 3 minutes**. A camera-read "l minute" counts as 1 minute.
+- Optional **Qwen fallback** for Phone AI: when Nano is not ready, you can explicitly download the 1.12 GB Qwen2.5 model over Wi-Fi. Nano remains preferred when ready. Progress, cancel, resume, checksum verification, removal, **Test Qwen** and shared source checks are included. Qwen is not bundled in the APK or recipe backups. **S24 Ultra testing is pending**; see [the tester checklist](docs/QWEN-S24-TEST.md).
+- Phone AI help, credits and bundled license notices cover Qwen and its runtime.
 
-The APK is signed with the existing debug key so it can update an installed copy. The database format, preferences and Family Command Center sync are unchanged. This build has not been installed on the owner's phone; back up before updating and compare imported recipes with their sources.
+The APK is signed with the existing debug key so it can update an installed copy. The database format, preferences and Family Command Center sync are unchanged. The combined build was installed on the owner's phone, and the saved recipes stayed unchanged. See the [build notes](docs/RELEASE-0.2.16-preview.md) for what was checked and what remains pending. Back up before updating.
 
 ## Questions and bug reports
 
@@ -84,9 +85,9 @@ Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for re
 
 ## Developers and testers
 
-The current source version is **0.2.15** (versionCode 60), published from `main` under tag **v0.2.15-preview**. The APK bundles the guided help and Phone AI controls described here. The build notes record provenance, checks and the APK checksum.
+The current source version is **0.2.16** (versionCode 64), published under tag **v0.2.16-preview** from the combined camera and Qwen branch. The APK bundles recipe photo capture, saved-video text reading and the Nano/Qwen Phone AI controls described here. The build notes record provenance, checks and the APK checksum.
 
-Requirements: Node.js, npm, JDK 21 and the Android SDK (Platform 36, Build-Tools 35.0.0). Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools. See [Android SDK setup](docs/SDK-SETUP.md).
+Requirements: Node.js, npm, JDK 21 and the Android SDK (Platform 36, Build-Tools 35.0.0, NDK 28.2.13676358 and CMake 3.31.6). Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools. See [Android SDK setup](docs/SDK-SETUP.md).
 
 ```
 npm ci

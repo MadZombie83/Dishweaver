@@ -4,7 +4,7 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Get started
 
-1. Download the [0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. The APK includes the expanded help and Basic speech download button described below. Most people do not need to build source code.
+1. Download the [0.2.16-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.16-preview/Dishweaver-Android-0.2.16-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.16-preview). See [build notes](docs/RELEASE-0.2.16-preview.md) for verification and limitations. The APK includes **Take photo**, the **Qwen fallback** and the expanded help described below. Most people do not need to build source code.
 2. Back up your recipes before updating. The app stores them in a local database on the phone.
 3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
 4. Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe with **Read recipe image** → **Take photo**, or choose screenshots, images or a saved video of the recipe.
@@ -19,7 +19,7 @@ Phone AI uses on-device Gemini Nano or the optional Qwen fallback to analyze sou
 3. Wait for **Installed and ready**. A 100% download can still be preparing. If already ready, skip the download.
 4. **Run device test** is recommended. Then turn on **Automatic analysis** separately; downloading or testing does not turn it on.
 
-In 0.2.16 source, phones without ready Nano can explicitly download **Qwen (1.12 GB)** in **Qwen fallback**, wait through verification, then **Test Qwen** before enabling Automatic analysis. The published 0.2.15 APK has no Qwen fallback. S24 Ultra validation is pending; see [the test checklist](docs/QWEN-S24-TEST.md).
+In 0.2.16-preview, phones without ready Nano can explicitly download **Qwen (1.12 GB)** in **Qwen fallback**, wait through verification, then **Test Qwen** before enabling Automatic analysis. The 0.2.15-preview APK has no Qwen fallback. S24 Ultra validation is pending; see [the test checklist](docs/QWEN-S24-TEST.md).
 
 See the [complete Phone AI guide](docs/PHONE-AI-SETUP.md), including separate Advanced/Basic speech setup. The expanded help and Basic download control are included in 0.2.15-preview. Caption parsing, bundled OCR and saved recipes work without Nano. Nano support depends on the phone's Android/AICore configuration, not just the app's Android 8 minimum. No Developer options, USB debugging, Gemini assistant app or API key is required.
 

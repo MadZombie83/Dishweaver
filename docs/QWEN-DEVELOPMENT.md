@@ -1,7 +1,8 @@
 # Local Qwen runtime
 
 The optional fallback is Qwen2.5-1.5B-Instruct, Q4_K_M GGUF, from the official
-Qwen repository. Weights are not in Git or the APK.
+Qwen repository. Weights are not in Git or the APK. It is included in the
+combined 0.2.16-preview build together with recipe photo capture.
 
 - Model revision: `91cad51170dc346986eccefdc2dd33a9da36ead9`.
 - File: `qwen2.5-1.5b-instruct-q4_k_m.gguf`.
@@ -14,9 +15,11 @@ Qwen repository. Weights are not in Git or the APK.
 
 ## Build
 
-In addition to the existing JDK 21, Node/npm, Platform 36 and Build Tools,
-the build needs Android NDK **28.2.13676358** and CMake **3.31.6**. Install these
-in Android Studio's SDK Manager, reviewing any new SDK terms yourself.
+The combined build is version 0.2.16 (versionCode 64) and includes recipe photo
+capture and saved-video text reading. In addition to the existing JDK 21,
+Node/npm, Platform 36 and Build Tools, the build needs Android NDK
+**28.2.13676358** and CMake **3.31.6**. Install these in Android Studio's SDK
+Manager, reviewing any new SDK terms yourself.
 The existing `build-apk.ps1` builds the APK and instrumentation APK. It reuses
 the original signing key and must not generate a replacement.
 
@@ -56,8 +59,10 @@ Qwen, or vice versa. Extraction provenance names the engine actually used.
 
 ## Checks
 
-Run `npm test`, the relevant browser suites, and `:app:testDebugUnitTest`.
-Browser tests use native doubles and do not prove model inference.
+Run `npm test`, `node tests/run-browser.mjs browser camera qwen reliability`,
+and `:app:testDebugUnitTest :app:assembleDebug`. `:app:assembleDebugAndroidTest`
+compiles the on-phone tests without installing them. Browser tests use native
+doubles and do not prove model inference.
 `QwenInferenceTest` is an opt-in real Android test: provide the pinned model as
 `qwen-test.gguf` in the isolated target app's external files directory, then run
 only `app.reelcipe.cookbook.QwenInferenceTest`. It verifies the checksum, generates
@@ -65,6 +70,12 @@ a source-only egg-toast recipe and checks cancellation. Without weights it skips
 a skipped test is not evidence of working inference. Never run destructive
 setup, uninstall or clear-data commands against a tester's normal cookbook.
 
+The combined 0.2.16-preview build was checked on the owner's Samsung SM-S947U
+(Android 17): the explicit Wi-Fi download verified the model, `Test Qwen` passed,
+download cancel kept the partial file, resume finished verification, and removal
+freed the files. Nano was ready on that phone, so automatic selection preferred
+Nano; the Qwen-when-Nano-is-not-ready path was checked with the browser tests and
+the earlier isolated emulator runs described in [Qwen validation](QWEN-VALIDATION.md).
 Use [the S24 Ultra checklist](QWEN-S24-TEST.md) for physical-device acceptance.
 No physical S24 Ultra validation has been performed for this change.
 

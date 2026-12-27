@@ -1,14 +1,16 @@
 # Test the optional Qwen fallback on Galaxy S24 Ultra
 
-This is a new local fallback in 0.2.16. The S24 Ultra has not been tested yet.
+This is a new local fallback in 0.2.16-preview. The same APK includes **Take
+photo** for printed recipes. The S24 Ultra has not been tested yet.
 An APK build or emulator test cannot establish its speed, memory use, heat or
 recipe accuracy on a real S24 Ultra. Nano availability is checked independently;
 there is no switch that forces Google to offer Nano to an unsupported phone.
 
 ## For the tester
 
-1. Export a recipe backup before updating. Install the supplied 0.2.16 test APK
-   over Dishweaver. Keep the existing app/data; do not uninstall it first.
+1. Export a recipe backup before updating. Install the 0.2.16-preview APK (the
+   combined camera and Qwen build) over Dishweaver. Keep the existing app/data;
+   do not uninstall it first.
 2. Connect to Wi-Fi. Have at least 1.4 GB of free phone storage. Open the chip
    icon (**Phone AI settings**), then scroll to **Qwen fallback**.
 3. Tap **Download Qwen (1.12 GB)**. This explicit download is required even if
@@ -30,6 +32,8 @@ there is no switch that forces Google to offer Nano to an unsupported phone.
    A new live-link import still needs internet; this checks local inference.
 8. Try cancelling a Qwen test, returning to the cookbook, closing/reopening
    Phone AI, and running the test again. Saved recipes should remain intact.
+9. Optional: the same APK includes **Take photo** in **Read recipe image** for
+   printed recipes. Use it if asked; it is not required for the Qwen checks.
 
 No developer options, USB debugging, account, subscription or API key is needed.
 Qwen does not request microphone access. Speech transcription is a separate
@@ -42,7 +46,7 @@ after removing app data requires downloading it again.
 
 ## Information to report
 
-- Phone model and Android/One UI versions; Dishweaver version.
+- Phone model and Android/One UI versions; Dishweaver version (0.2.16-preview is versionCode 64).
 - Qwen download completion, any error, and sample test result/time.
 - Offline sample result, cancellation/retry result, and whether imports show
   `on-device Qwen2.5` in their extraction method when Nano is unavailable.

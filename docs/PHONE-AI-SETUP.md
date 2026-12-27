@@ -27,7 +27,7 @@ downloaded before Nano recipe analysis can run. If Phone AI already says
 
 The in-app **Help & about → Help → Phone AI** section and the expandable
 **Step-by-step: set up phone AI** guide in Phone AI use the same
-setup steps in 0.2.16 source. The 0.2.15-preview APK has the Nano-only guide. The older 0.2.14-preview APK
+setup steps in 0.2.16-preview. The 0.2.15-preview APK has the Nano-only guide. The older 0.2.14-preview APK
 predates the expanded help; update to see it in the app.
 
 No Developer options, USB debugging, Gemini assistant app installation, Galaxy AI
@@ -39,7 +39,7 @@ cannot run Android Nano.
 
 ## Qwen fallback when Nano is not ready
 
-Qwen is an optional separate recipe-text model in 0.2.16. In **Qwen fallback**,
+Qwen is an optional separate recipe-text model in 0.2.16-preview. In **Qwen fallback**,
 tap **Download Qwen (1.12 GB)** on Wi-Fi with at least 1.4 GB free storage.
 Keep Dishweaver open through download and verification until **Qwen installed
 and ready**. Use **Resume Qwen download** after interruption. This model must
@@ -53,7 +53,8 @@ weights while keeping saved recipes. It can be downloaded again.
 
 The preview supports Qwen on arm64-v8a and x86_64 devices with at least 6 GiB
 RAM. This is eligibility, not a tested-device guarantee. **S24 Ultra testing
-is pending**. Follow [the phone acceptance checklist](QWEN-S24-TEST.md).
+is pending**; the combined 0.2.16-preview build was checked on the owner's
+Samsung SM-S947U. Follow [the phone acceptance checklist](QWEN-S24-TEST.md).
 Qwen needs no account, cloud AI, API key, developer options or microphone
 permission. It analyzes available text; it does not unlock private/blocked
 videos. The one-time model download needs internet, but inference does not.
@@ -112,10 +113,11 @@ are separate from local inference. See [data and network use](../README.md#data-
 ## References and validation
 
 Setup was checked against `on-device-ai-settings.tsx`, `phone-ai-setup-steps.tsx`,
-`on-device-ai.ts`, `OnDeviceRecipeAi.java`, `QwenRecipeAi.java` and `SpeechBridge.kt` in the 0.2.16 source.
+`on-device-ai.ts`, `OnDeviceRecipeAi.java`, `QwenRecipeAi.java` and `SpeechBridge.kt` in the combined 0.2.16-preview source.
 Browser checks simulate native statuses/downloads; they do not establish real
-phone inference or model-download success. The 0.2.16 build, real Qwen emulator
-inference and bundled-asset checks are recorded in [Qwen validation](QWEN-VALIDATION.md).
+phone inference or model-download success. The combined 0.2.16-preview build,
+real Qwen emulator inference and the owner's phone checks are recorded in
+[Qwen validation](QWEN-VALIDATION.md) and [the 0.2.16 build notes](RELEASE-0.2.16-preview.md).
 The [0.2.15 notes](RELEASE-0.2.15-preview.md) describe the earlier Nano-only build.
 Google Prompt and Speech SDK versions are unchanged; Qwen adds its own native runtime.
 
