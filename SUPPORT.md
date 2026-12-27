@@ -44,9 +44,9 @@ If you cannot use GitHub, email **chezburbermerch@gmail.com**. Do not email pass
 
 ## Report a bug
 
-1. In the Android app, tap the bug icon or **Report a bug** in Help & about. Check the collected device details, add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
+1. In builds after 0.2.15-preview, tap the bug icon or **Report a bug** in Help & about. Check the collected device details, add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
 2. Check [existing issues](https://github.com/MadZombie83/Dishweaver/issues) for the same problem.
-3. Choose [Bug report](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for a report from outside the app.
+3. Use [Bug report](https://github.com/MadZombie83/Dishweaver/issues/new/choose) when reporting from outside the app, including 0.2.15-preview.
 4. Describe the steps, expected result and actual result. Include the version and device/Android version.
 5. Share only a short, redacted error message or screenshot. Check screenshots for private information before posting.
 

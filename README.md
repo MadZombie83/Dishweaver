@@ -8,7 +8,7 @@ Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a s
 
 ## Install
 
-**[Download the 0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). The APK includes the updated help below. See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. Back up your recipes before updating.
+**[Download the 0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). The APK includes the 0.2.15 Phone AI help and speech download controls described below. See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. Back up your recipes before updating.
 
 Dishweaver is an update to the existing Android app (package `app.reelcipe.cookbook`). Install it over the old version with `adb install -r`. Do not uninstall the app or clear its data, or your saved recipes will be lost.
 
@@ -76,13 +76,13 @@ The APK is signed with the existing debug key so it can update an installed copy
 
 ## Questions and bug reports
 
-In the Android app, tap the bug icon or **Report a bug** in Help & about. The app collects non-personal device details for you to check. Add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
+In builds after 0.2.15-preview, tap the bug icon or **Report a bug** in Help & about. The app collects non-personal device details for you to check. Add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
 
 Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for reproducible bugs and [Discussions](https://github.com/MadZombie83/Dishweaver/discussions) for questions and feedback. Start with [Support](SUPPORT.md). Never post recipes you did not write, private links, passwords, pairing codes, database backups or signing keys. Report suspected security problems privately using [Security](SECURITY.md).
 
 ## Developers and testers
 
-The current source version is **0.2.15** (versionCode 60), published from `main` under tag **v0.2.15-preview**. The APK bundles the guided help and Phone AI controls described here. The build notes record provenance, checks and the APK checksum.
+The current source version is **0.2.15** (versionCode 60), published from `main` under tag **v0.2.15-preview**. The 0.2.15-preview APK bundles the guided help and Phone AI controls described here; the in-app bug report is in builds after that preview. The build notes record provenance, checks and the APK checksum.
 
 Requirements: Node.js, npm, JDK 21 and the Android SDK (Platform 36, Build-Tools 35.0.0). Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools. See [Android SDK setup](docs/SDK-SETUP.md).
 
