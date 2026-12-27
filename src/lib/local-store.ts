@@ -31,8 +31,9 @@ interface NativeCookbook {
   fccConnect(options: { baseUrl: string; profileId: string; secret: string }): Promise<FccStatus>;
   fccSignOut(): Promise<FccStatus>;
   fccUpload(options: { recipe: string }): Promise<FccUpload>;
-  scanVideo(): Promise<{ text: string; videoFrames?: { startMs: number; text: string }[]; videoTextIncomplete?: boolean; videoTextMessage?: string; covers?: string[]; cancelled?: boolean }>;
+  scanVideo(): Promise<{ text: string; videoFrames?: { startMs: number; text: string; enhanced?: string }[]; videoTextIncomplete?: boolean; videoTextMessage?: string; covers?: string[]; cancelled?: boolean }>;
   scanImages(): Promise<{ texts?: string[]; covers?: string[]; cancelled?: boolean }>;
+  captureImage(): Promise<{ texts?: string[]; covers?: string[]; cancelled?: boolean }>;
   pickCover(): Promise<{ cover?: string; cancelled?: boolean }>;
   fetchCoverImage(options: { url: string }): Promise<{ cover?: string }>;
   shareText(options: { text: string; title?: string }): Promise<void>;

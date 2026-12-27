@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Toaster, toast } from "sonner";
 import { App } from "@capacitor/app";
 import { sampleCaption, type Recipe, type Draft } from "@/lib/recipe";
-import { createDraft, draftFromVideoText, draftsFromImages, draftsFromPublicPostResult, canReadPublicPost, readPublicPost, scanVideo, scanImages, sharedInput } from "@/lib/import-recipe";
+import { createDraft, draftFromVideoText, draftsFromPublicPostResult, draftsFromPhotoResult, canReadPublicPost, readPublicPost, scanVideo, scanImages, captureImage, sharedInput } from "@/lib/import-recipe";
 import { listLibrary, removeUnreadable, saveRecipe as saveLocalRecipe, removeRecipe, exportRecipes, restoreBackup, LocalCookbook, native, type StoredRecipe } from "@/lib/local-store";
 import type { UnreadableRecipe } from "@/lib/library";
 import { OnDeviceAiSettings } from "@/components/on-device-ai-settings";
@@ -56,6 +56,7 @@ export default function RecipeApp() {
   const [link, setLink] = useState(recovered?.link || "");
   const [caption, setCaption] = useState(recovered?.caption || "");
   const [importing, setImporting] = useState(recovered?.mode === "import");
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [stage, setStage] = useState<ImportStage | null>(null);
   const [saveCopy, setSaveCopy] = useState(recovered?.saveCopy || false);
   const [error, setError] = useState("");
@@ -231,23 +232,33 @@ export default function RecipeApp() {
     const keep = (handle: { remove(): Promise<void> }) => { if (active) handles.push(handle); else void handle.remove(); };
     void App.addListener("backButton", () => backAction.current()).then(keep).catch(() => {});
     void App.addListener("appRestoredResult", event => {
-      if (!active || event.pluginId !== "LocalCookbook" || !["scanVideo", "scanImages", "readPublicPost"].includes(event.methodName)) return;
+      if (!active || event.pluginId !== "LocalCookbook" || !["scanVideo", "scanImages", "captureImage", "readPublicPost"].includes(event.methodName)) return;
       if (event.success && !event.data?.cancelled && (typeof event.data?.text === "string" || Array.isArray(event.data?.texts))) {
         // A recovered link restarts the whole pipeline; an old activity result must not
         // replace its finished recipe with an earlier caption-only intermediate result.
         if (recovered?.mode === "import") return;
         recoveryPending.current = false;
-        try {
+        const restore = async (): Promise<Draft[]> => {
           if (event.methodName === "readPublicPost") {
             if (typeof event.data.sourceUrl !== "string" || !["caption", "image"].includes(event.data.method)) throw new Error("Invalid restored post");
-            reviewBatch(draftsFromPublicPostResult(event.data));
-          } else if (event.methodName === "scanImages") reviewBatch(draftsFromImages(Array.isArray(event.data.texts) ? event.data.texts : [], Array.isArray(event.data.covers) ? event.data.covers : []));
-          else reviewBatch([draftFromVideoText(event.data.text, "", Array.isArray(event.data.covers) ? event.data.covers : [], {
+            return draftsFromPublicPostResult(event.data);
+          }
+          if (event.methodName === "scanImages" || event.methodName === "captureImage") {
+            return draftsFromPhotoResult(
+              Array.isArray(event.data.texts) ? event.data.texts : [],
+              Array.isArray(event.data.covers) ? event.data.covers : [],
+              "",
+              event.methodName === "captureImage",
+            );
+          }
+          return [draftFromVideoText(event.data.text, "", Array.isArray(event.data.covers) ? event.data.covers : [], {
             videoFrames: Array.isArray(event.data.videoFrames) ? event.data.videoFrames : undefined,
             videoTextIncomplete: event.data.videoTextIncomplete === true,
             videoTextMessage: typeof event.data.videoTextMessage === "string" ? event.data.videoTextMessage : undefined,
-          })]);
-        } catch { toast.error("The source link couldn't be restored. Choose the image or video again."); }
+          })];
+        };
+        void restore().then(values => { if (active) reviewBatch(values); })
+          .catch(error => { if (active) toast.error((error as Error)?.message || "The source link couldn't be restored. Choose the image or video again."); });
       } else if (!event.success) toast.error("The scan was interrupted. Please choose the image or video again.");
     }).then(keep).catch(() => {});
     return () => { active = false; for (const handle of handles) void handle.remove(); };
@@ -324,7 +335,7 @@ export default function RecipeApp() {
     setNeedsAudioRefresh(false);
     recoveryPending.current = false; recoveryValue.current = null;
     setDraftStorageFailed(!saveDraftRecovery(null));
-    setMode(null); setError(""); setPendingDrafts([]); setBatchCount(0); setBatchIndex(0); setPickDrafts([]);
+    setMode(null); setError(""); setPhotoBusy(false); setPendingDrafts([]); setBatchCount(0); setBatchIndex(0); setPickDrafts([]);
   }
   function nextDraft() {
     if (!pendingDrafts.length) { closeReview(); return; }
@@ -410,6 +421,14 @@ export default function RecipeApp() {
       else { const draft = await scanVideo(link); if (draft) reviewBatch([draft]); }
     }catch(e){setError((e as Error).message);}finally{setImporting(false);}
   }
+  async function takeRecipePhoto() {
+    setError(""); setPhotoBusy(true); setImporting(true);
+    try {
+      const drafts = await captureImage(link);
+      if (drafts.length) reviewBatch(drafts);
+    } catch (e) { setError((e as Error).message); }
+    finally { setPhotoBusy(false); setImporting(false); }
+  }
   async function openPost() {
     setImporting(true); setError("");
     try { const value = await readPublicPost(draft.sourceUrl); if (value) reviewBatch(value.map(next => ({ ...next, image: next.image || draft.image }))); }
@@ -479,7 +498,7 @@ export default function RecipeApp() {
   const reviewWarnings = recipeWarnings([...(draft.warnings || []), ...(draft.extractionWarnings || [])], ingredients.split("\n"), steps.split("\n"));
   const selectedCoverIndex = draft.coverChoices?.length ? Math.min(Math.max(draft.coverIndex ?? 0, 0), draft.coverChoices.length - 1) : 0;
   const dialogTitle = mode === "pick" ? "Several recipes on this page" : mode === "image" ? "Read recipe image" : mode === "video" ? "Read on-screen recipe text" : mode === "text" ? "Add caption or transcript" : draft.id ? "Edit recipe" : "Review your recipe";
-  const dialogDescription = mode === "pick" ? `This page lists ${pickDrafts.length} recipes. Choose the one to import.` : mode === "image" ? "One or more saved recipe photos or screenshots, up to six, under 10 MB each." : mode === "video" ? "Saved video, up to 5 minutes. On-screen text only; audio is not transcribed. After the scan, choose a recipe photo from three frames." : mode === "text" ? "Recipe text from the creator's caption or a video transcript." : "Check ingredients, quantities, and instructions before saving.";
+  const dialogDescription = mode === "pick" ? `This page lists ${pickDrafts.length} recipes. Choose the one to import.` : mode === "image" ? "Take a photo of a recipe page, or choose saved photos or screenshots, up to six, under 10 MB each." : mode === "video" ? "Saved video, up to 5 minutes. On-screen text only; audio is not transcribed. After the scan, choose a recipe photo from three frames." : mode === "text" ? "Recipe text from the creator's caption or a video transcript." : "Check ingredients, quantities, and instructions before saving.";
 
   return <TooltipProvider><Toaster position="bottom-right" richColors />
     <header className="topbar"><a className="brand" href="/" aria-label="Dishweaver home"><img src="/brand/dishweaver-logo.png" alt="Dishweaver — Find it anywhere. Cook it at home." width="1271" height="410" /></a>
@@ -520,7 +539,7 @@ export default function RecipeApp() {
       <footer className="footnote"><span>Original creators keep the credit.</span><div className="footnote-links"><button className="text-button" type="button" onClick={() => setHelpOpen(true)}>Help &amp; about</button><a href="https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg" target="_blank" rel="noopener noreferrer">Sample photo: IgorCalzone1 / CC BY-SA 4.0<span className="sr-only"> (opens in a new tab)</span></a></div></footer>
     </main>
     <Dialog open={mode !== null} onOpenChange={open => { if (!open && !importing) closeReview(); }}><DialogContent className="modal" returnFocusTo={cardOpener.current}><DialogHeader><DialogTitle>{dialogTitle}</DialogTitle><DialogDescription>{dialogDescription}</DialogDescription></DialogHeader>
-      {mode === "pick" ? <><div className="pick-list">{pickDrafts.map(value => <button key={`${value.title}-${value.ingredients.length}`} className="secondary-button" type="button" disabled={importing} onClick={() => void pickDraft(value)}><span>{value.title}</span><small>{value.ingredients.length} ingredient{value.ingredients.length === 1 ? "" : "s"} · {value.steps.length} step{value.steps.length === 1 ? "" : "s"}</small></button>)}</div>{error && <p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={closeReview}>Cancel</button></div></> : mode === "video" || mode === "image" ? <form key="media" onSubmit={uploadMedia}>{!native ? <div className="review-notice">On-device text recognition is available in the Android app.</div> : <><label className="form-label" htmlFor="media-link">Original post link (optional)</label><input id="media-link" className="text-input" type="url" maxLength={2000} value={link} onChange={e=>setLink(e.target.value)} /></>}{error&&<p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={()=>startText()}>Add recipe text</button>{native&&<button className="primary-button" type="submit" disabled={importing}>{importing?<LoaderCircle size={17} className="loading-icon"/>:mode === "image" ? <ImagePlus size={17}/> : <Video size={17}/>}Choose {mode === "image" ? "images" : "video"}</button>}</div></form> : mode === "text" ? <form key="text" onSubmit={e => importRecipe(e, true)}><label className="form-label" htmlFor="caption">Recipe text</label><textarea id="caption" className="text-input transcript-input" maxLength={24000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Ingredients, amounts, cooking steps..." required />
+      {mode === "pick" ? <><div className="pick-list">{pickDrafts.map(value => <button key={`${value.title}-${value.ingredients.length}`} className="secondary-button" type="button" disabled={importing} onClick={() => void pickDraft(value)}><span>{value.title}</span><small>{value.ingredients.length} ingredient{value.ingredients.length === 1 ? "" : "s"} · {value.steps.length} step{value.steps.length === 1 ? "" : "s"}</small></button>)}</div>{error && <p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={closeReview}>Cancel</button></div></> : mode === "video" || mode === "image" ? <form key="media" onSubmit={uploadMedia}>{!native ? <div className="review-notice">On-device text recognition is available in the Android app.</div> : <><label className="form-label" htmlFor="media-link">Original post link (optional)</label><input id="media-link" className="text-input" type="url" maxLength={2000} value={link} onChange={e=>setLink(e.target.value)} /></>}{error&&<p className="error-message" role="alert">{error}</p>}<div className="modal-actions" style={{marginTop:20}}><button className="secondary-button" type="button" disabled={importing} onClick={()=>startText()}>Add recipe text</button>{native&&mode === "image"&&<button className="secondary-button" type="submit" disabled={importing}>{importing && !photoBusy ? <LoaderCircle size={17} className="loading-icon"/> : <ImagePlus size={17}/>}Choose images</button>}{native&&mode === "image"&&<button className="primary-button" type="button" disabled={importing} onClick={() => void takeRecipePhoto()}>{photoBusy ? <LoaderCircle size={17} className="loading-icon"/> : <Camera size={17}/>}Take photo</button>}{native&&mode === "video"&&<button className="primary-button" type="submit" disabled={importing}>{importing?<LoaderCircle size={17} className="loading-icon"/>:<Video size={17}/>}Choose video</button>}</div></form> : mode === "text" ? <form key="text" onSubmit={e => importRecipe(e, true)}><label className="form-label" htmlFor="caption">Recipe text</label><textarea id="caption" className="text-input transcript-input" maxLength={24000} value={caption} onChange={e => setCaption(e.target.value)} placeholder="Ingredients, amounts, cooking steps..." required />
         <label className="form-label" htmlFor="caption-link" style={{marginTop:16}}>Original recipe link (optional)</label><input id="caption-link" className="text-input" type="url" value={link} onChange={e => setLink(e.target.value)} maxLength={2000} placeholder="https://..." />
         {error && <p className="error-message" role="alert">{error}</p>}
         <div className="modal-actions" style={{marginTop:20}}><button className="primary-button" disabled={importing} type="submit">{importing && <LoaderCircle size={17} className="loading-icon" />}Create recipe draft</button></div></form> : <form key="review" onSubmit={saveRecipe}>

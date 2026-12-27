@@ -160,7 +160,7 @@ export function draftFromVideoText(text: string, url = "", covers: readonly unkn
   const frames: VideoFrameText[] = (Array.isArray(evidence.videoFrames) ? evidence.videoFrames : [])
     .filter(frame => frame && Number.isFinite(frame.startMs) && frame.startMs >= 0 && typeof frame.text === "string");
   // Each timed frame keeps its own headings, so an ingredients card cannot turn later captions into ingredients.
-  const draft = frames.some(frame => frame.text.trim())
+  const draft = frames.some(frame => frame.text.trim() || (typeof frame.enhanced === "string" && frame.enhanced.trim()))
     ? mergeVideoEvidence(extractCaption("", metadata), { ...evidence, videoFrames: frames })
     : extractCaption(text, metadata);
   const coverChoices = readCoverChoices(covers);
@@ -169,13 +169,33 @@ export function draftFromVideoText(text: string, url = "", covers: readonly unkn
   draft.warnings = [...(draft.warnings || []), "Only sampled on-screen text was read. Speech and briefly shown details may be missing. Correct recognition errors before cooking."];
   return draft;
 }
+/**
+ * Turns image-reader texts and covers into review drafts, for chosen images, a camera photo and
+ * recovered activity results alike. A single image gets the whole caption/AI pass; a batch stays
+ * as read. `photo` picks the message used when a camera photo holds no readable text.
+ */
+export async function draftsFromPhotoResult(texts: readonly string[], covers: readonly string[], url = "", photo = false): Promise<Draft[]> {
+  let drafts: Draft[];
+  try { drafts = draftsFromImages(texts, covers, url); }
+  catch {
+    throw new Error(photo
+      ? "No readable text was found in that photo. Try again in good light, or choose an image instead."
+      : "No readable text was found. Choose clearer recipe images or screenshots.");
+  }
+  return drafts.length === 1 ? [await analyzeIncompleteDraft(drafts[0])] : drafts;
+}
 export async function scanImages(url: string): Promise<Draft[]> {
   if (url.trim()) parseRecipeUrl(url.trim());
   const result = await LocalCookbook.scanImages();
   if (result.cancelled) return [];
-  const drafts = draftsFromImages(result.texts || [], result.covers || [], url);
-  // A single screenshot still gets the whole caption/AI pass it had before; a batch stays as read.
-  return drafts.length === 1 ? [await analyzeIncompleteDraft(drafts[0])] : drafts;
+  return draftsFromPhotoResult(result.texts || [], result.covers || [], url);
+}
+/** Takes one photo with the phone's camera, reads its printed recipe text and keeps a small cover. */
+export async function captureImage(url: string): Promise<Draft[]> {
+  if (url.trim()) parseRecipeUrl(url.trim());
+  const result = await LocalCookbook.captureImage();
+  if (result.cancelled) return [];
+  return draftsFromPhotoResult(result.texts || [], result.covers || [], url, true);
 }
 export function canReadPublicPost(url: string): boolean {
   try {

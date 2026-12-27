@@ -31,6 +31,13 @@ try {
     const empty = draftFromHtml('<meta property="og:description" content="Write EAT to get the recipe!">', source);
     const escaped = draftFromHtml('<meta property="og:title" content="Egg &amp; toast"><meta property="og:description" content="Ingredients&#10;1 egg&#10;Instructions&#10;Cook the egg.">', source);
     const video = draftFromVideoText('Egg\nIngredients\n1 egg\nInstructions\nCook the egg.', source);
+    const videoEnhanced = draftFromVideoText('', '', [], { videoFrames: [
+      { startMs: 1000, text: 'ed Bread with Nutella' },
+      { startMs: 2000, text: 'ked Bread with Nutella' },
+      { startMs: 3000, text: 'Please watch my other video, baked break with Nutella, on how to make the dough' },
+      { startMs: 5000, text: 'Ingredients\n20 Salt\n306 butter', enhanced: 'Ingredients\n2g salt\n30g butter' },
+      { startMs: 9000, text: 'Instructions\nBake for 20 minutes.', enhanced: 7 },
+    ] });
     const photoSource = 'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439';
     const photo = draftFromImageText('Chicken casserole\nIngredients\n3 cups cooked chicken\n1 cup sour cream\nInstructions\nMix the filling.\nBake at 350 degrees for 20-25 minutes.', photoSource);
     const slideshow = draftFromHtml('<title>Fall casserole dishes</title>', photoSource);
@@ -45,13 +52,16 @@ try {
     }
     let rejectedShare = false; try { sharedInput('https://localhost/recipe'); } catch { rejectedShare = true; }
     let privateShare = false; try { sharedInput('https://192.168.1.5/recipe'); } catch { privateShare = true; }
-    return { explicit, empty, escaped, video, photo, slideshow, slideshowCaption, tiktok, clean, failures, rejectedShare, privateShare, webShare:sharedInput('https://www.allrecipes.com/recipe/123/chili/'), scriptRan:!!window.untrustedScriptRan, shared:sharedInput('Egg\nIngredients\n1 egg\n' + source), genericShare:sharedInput('Watch this TikTok! https://www.tiktok.com/t/ZTyxLe2d4/') };
+    return { explicit, empty, escaped, video, videoEnhanced, photo, slideshow, slideshowCaption, tiktok, clean, failures, rejectedShare, privateShare, webShare:sharedInput('https://www.allrecipes.com/recipe/123/chili/'), scriptRan:!!window.untrustedScriptRan, shared:sharedInput('Egg\nIngredients\n1 egg\n' + source), genericShare:sharedInput('Watch this TikTok! https://www.tiktok.com/t/ZTyxLe2d4/') };
   });
   assert.deepEqual(importChecks.explicit.ingredients,['1 egg']);
   assert.deepEqual(importChecks.explicit.steps,['Cook the egg.']);
   assert.deepEqual(importChecks.empty.ingredients,[]); assert.deepEqual(importChecks.empty.steps,[]);
   assert.deepEqual(importChecks.escaped.ingredients,['1 egg']);
   assert.match(importChecks.video.warnings.join(' '),/Speech and briefly shown details may be missing/);
+  assert.equal(importChecks.videoEnhanced.title,'Baked Bread with Nutella');
+  assert.deepEqual(importChecks.videoEnhanced.ingredients,['2g salt','30g butter']);
+  assert.deepEqual(importChecks.videoEnhanced.steps,['Bake for 20 minutes.']);
   assert.equal(importChecks.photo.method,'on-device image text recognition');
   assert.deepEqual(importChecks.photo.ingredients,['3 cups cooked chicken','1 cup sour cream']);
   assert.match(importChecks.photo.warnings.join(' '),/Multi-column layouts and amounts may be misread/);
@@ -129,6 +139,7 @@ try {
   await page.getByRole('button',{name:'Read recipe image',exact:true}).click();
   await page.getByRole('dialog').getByRole('heading',{name:'Read recipe image',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Choose images',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Take photo',exact:true}).count(),0);
   assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
   await page.screenshot({path:join(output,'android-mobile-image-picker.png'),animations:'disabled'});
   await page.keyboard.press('Escape');
@@ -225,6 +236,8 @@ try {
     window.mockRecipes = [];
     window.mockScanResult = {text:'Chicken casserole\nIngredients\n3 cups cooked chicken\n1 cup sour cream\nInstructions\nMix the filling.\nBake at 350 degrees for 20-25 minutes.'};
     window.mockScanFailure = '';
+    window.mockPhotoResult = null;
+    window.mockPhotoFailure = '';
     window.mockPostResult = {text:'',method:'caption',cancelled:true};
     window.mockPostFailure = '';
     window.mockAiStatus = {status:'downloadable',device:'Samsung Galaxy S26+ (test double)',model:'Gemini Nano'};
@@ -240,7 +253,7 @@ try {
     window.mockSource = {html:'<title>Fall casserole dishes</title>',finalUrl:'https://www.tiktok.com/@cozy_coup/photo/7688501992087473439'};
     window.Capacitor = {
       PluginHeaders:[
-        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','speechStatus','downloadSpeech','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
+        {name:'LocalCookbook',methods:['readSyncChanges','trackSyncChanges','acknowledgeSyncChanges','list','save','readSharedText','fetchSource','fetchCoverImage','scanImages','captureImage','scanVideo','remove','removeUnreadable','readPublicPost','readPostImages','aiStatus','downloadAi','analyzeRecipe','cancelAi','speechStatus','downloadSpeech','fccStatus','fccConnect','fccSignOut','fccUpload','removeListener'].map(name=>({name,rtype:'promise'})).concat([{name:'addListener',rtype:'callback'}])},
         {name:'App',methods:[{name:'addListener',rtype:'callback'},{name:'removeListener',rtype:'promise'}]}
       ],
       nativeCallback:(plugin,method,options,callback)=>{
@@ -284,6 +297,11 @@ try {
           if (window.mockScanFailure) throw new Error(window.mockScanFailure);
           if (window.mockScanResult.cancelled) return {cancelled:true};
           return {texts:[window.mockScanResult.text],covers:['']};
+        }
+        if (method === 'captureImage') {
+          if (window.mockPhotoFailure) throw new Error(window.mockPhotoFailure);
+          if (window.mockPhotoResult?.cancelled) return {cancelled:true};
+          return {texts:[window.mockPhotoResult?.text ?? window.mockScanResult.text],covers:[window.mockPhotoResult?.cover ?? '']};
         }
         if (method === 'scanVideo') {
           if (window.mockScanFailure) throw new Error(window.mockScanFailure);
@@ -413,6 +431,41 @@ try {
   await page.getByRole('alert').getByText(/The image couldn't be read/).waitFor();
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.getByRole('dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
+  await page.keyboard.press('Escape');
+  // Take photo opens the phone camera, reads the printed recipe on this phone and keeps the photo as the cover.
+  await page.evaluate(()=>{window.mockScanFailure='';window.mockScanResult={text:'Chicken casserole\nIngredients\n3 cups cooked chicken\n1 cup sour cream\nInstructions\nMix the filling.\nBake at 350 degrees for 20-25 minutes.'};});
+  await page.getByRole('button',{name:'Read recipe image',exact:true}).click();
+  const photoCover='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+  await page.evaluate(cover=>{window.mockPhotoResult={text:'Photo Pancakes\nIngredients\n2 eggs\n1 cup milk\nInstructions\nCook for 5 minutes.',cover};},photoCover);
+  await page.setViewportSize({width:412,height:915});
+  await page.getByRole('button',{name:'Take photo',exact:true}).waitFor();
+  await page.getByRole('dialog').evaluate(dialog=>dialog.scrollTo({top:0}));
+  await page.screenshot({path:join(output,'android-native-mock-take-photo.png'),animations:'disabled'});
+  await page.getByRole('button',{name:'Take photo',exact:true}).click();
+  await page.getByRole('heading',{name:'Review your recipe',exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.mockNativeCalls.filter(value=>value.method==='captureImage').length),1);
+  assert.equal(await page.getByLabel('Recipe name').inputValue(),'Photo Pancakes');
+  assert.equal(await page.getByLabel('Ingredients (one per line)').inputValue(),'2 eggs\n1 cup milk');
+  assert.equal(await page.getByLabel('Instructions (one step per line)').inputValue(),'Cook for 5 minutes.');
+  await page.waitForFunction(cover=>JSON.parse(localStorage.getItem('reelcipe-unfinished-recipe-v1')||'{}')?.draft?.image===cover,photoCover);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Read recipe image',exact:true}).click();
+  await page.evaluate(()=>{window.mockPhotoResult={cancelled:true};});
+  await page.getByRole('button',{name:'Take photo',exact:true}).click();
+  await page.getByRole('heading',{name:'Read recipe image',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.getByRole('alert').count(),0);
+  await page.evaluate(()=>{window.mockPhotoResult={};window.mockPhotoFailure='Camera access is off. Allow camera access for Dishweaver, or choose an image instead.';});
+  await page.getByRole('button',{name:'Take photo',exact:true}).click();
+  await page.getByRole('alert').getByText(/Camera access is off/).waitFor();
+  await page.evaluate(()=>{window.mockPhotoFailure='';window.mockPhotoResult=null;});
+  await page.screenshot({path:join(output,'android-native-mock-take-photo-error.png'),animations:'disabled'});
+  // A photo with no readable text keeps the dialog open and says so.
+  await page.evaluate(()=>{window.mockPhotoResult={text:'   ',cover:''};});
+  await page.getByRole('button',{name:'Take photo',exact:true}).click();
+  await page.getByRole('alert').getByText('No readable text was found in that photo. Try again in good light, or choose an image instead.').waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Read recipe image',exact:true}).count(),1);
+  assert.equal(await page.getByRole('heading',{name:'Review your recipe',exact:true}).count(),0);
+  await page.evaluate(()=>{window.mockPhotoResult=null;});
   await page.keyboard.press('Escape');
   // Saved videos keep three sampled frames so the cook can avoid text cards and title screens.
   await page.evaluate(()=>{

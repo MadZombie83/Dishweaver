@@ -7,7 +7,7 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 1. Download the [0.2.15-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.15-preview/Dishweaver-Android-0.2.15-preview.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.15-preview). See [build notes](docs/RELEASE-0.2.15-preview.md) for verification and limitations. The APK includes the expanded help and Basic speech download button described below. Most people do not need to build source code.
 2. Back up your recipes before updating. The app stores them in a local database on the phone.
 3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data.
-4. Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video of the recipe.
+4. Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe with **Read recipe image** → **Take photo**, or choose screenshots, images or a saved video of the recipe.
 5. For a saved video, use **Read video text**. After the scan, choose a recipe photo from three frames; frames with less on-screen text come first.
 
 ## Phone AI (optional)
@@ -27,7 +27,7 @@ Speech readiness is checked separately in **Speech recognition → Check speech*
 
 - **Internet**: used for imports, requested model downloads and optional Family Command Center sync.
 - **Audio access**: requested only when speech transcription is used on a post's own audio. The app does not record from the microphone.
-- **Camera**: optional; used only for the Family Command Center QR scanner. You can deny it and type the pairing code instead.
+- **Camera**: optional; used for the Family Command Center QR scanner and for **Take photo** in **Read recipe image** when importing a recipe from a photo. Both stay on the phone. You can deny it, choose an image from files, and type the pairing code instead.
 - **Vibrate**: used for cook timers; Android does not show a prompt for it.
 
 No account, contacts, location or storage permission is needed.

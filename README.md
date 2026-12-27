@@ -4,7 +4,7 @@ Developed by **Chezburber Studios**. Support: **chezburbermerch@gmail.com**.
 
 Dishweaver is an **Android-only** cookbook app for recipes found in short videos and posts. It runs on Android 8.0 or newer. There is no iPhone/iOS, Windows, macOS or web app release. The `src/` folder is the web-based interface bundled inside the Android app, not a separate web product.
 
-Paste a TikTok, Instagram or Facebook link, or choose screenshots, images or a saved video, and Dishweaver reads the recipe, keeps it in a local cookbook and can sync it with Family Command Center.
+Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe, or choose screenshots, images or a saved video, and Dishweaver reads the recipe, keeps it in a local cookbook and can sync it with Family Command Center.
 
 ## Install
 
@@ -16,7 +16,7 @@ Most users do not need source code or build tools.
 
 ## Features
 
-- Import recipes from TikTok, Instagram and Facebook links, or from screenshots, images and saved videos on the phone.
+- Import recipes from TikTok, Instagram and Facebook links, from a photo taken with the phone camera, or from screenshots, images and saved videos on the phone.
 - Read printed recipe text in video frames and slides, and read spoken steps from the video's sound.
 - Read saved-video captions frame by frame. Each timed frame keeps its own headings, so an ingredients card does not turn later captions into ingredients, and a title-only card can name the dish.
 - Choose a recipe photo from three saved-video frames; frames with less on-screen text come first.
@@ -41,7 +41,7 @@ Dishweaver declares these Android permissions:
 
 - **Internet**: imports, model downloads you start, and optional Family Command Center sync.
 - **Audio access** (`RECORD_AUDIO`): requested only when speech transcription uses Google's speech engine on a post's own audio. The app never records from the microphone.
-- **Camera**: optional, for the Family Command Center QR scanner. You can deny it and type the pairing code instead.
+- **Camera**: optional; used for the Family Command Center QR scanner and for **Take photo** in **Read recipe image** when importing a recipe from a photo. Both stay on the phone. You can deny it, choose an image from files, and type the pairing code instead.
 - **Vibrate**: used for cook timers; no runtime prompt.
 
 No account, contacts, location or storage permission is needed.
