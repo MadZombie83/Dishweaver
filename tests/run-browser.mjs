@@ -1,7 +1,7 @@
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
 
-const suites = ['browser', 'reliability', 'camera', 'branding', 'security', 'accessibility', 'categories'];
+const suites = ['browser', 'reliability', 'camera', 'branding', 'security', 'accessibility', 'categories', 'qwen'];
 const requested = process.argv.slice(2);
 const selected = !requested.length || requested.includes('all') ? suites : requested;
 if (selected.some(name => !suites.includes(name))) throw new Error(`Choose: ${suites.join(', ')}, or all`);

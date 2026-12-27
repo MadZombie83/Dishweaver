@@ -19,6 +19,25 @@ test('phone AI accepts only bounded source excerpts and keeps provenance', () =>
   assert.match(result.warnings.join(' '),/Recognition errors/);
 });
 
+test('Qwen uses the same source grounding and reports its actual provider', () => {
+  const result = draftFromAiResponse(JSON.stringify(response),original,'qwen');
+  assert.match(result.method,/on-device Qwen2.5/);
+  assert.doesNotMatch(result.method,/Gemini Nano/);
+  assert.throws(()=>draftFromAiResponse(JSON.stringify({...response,ingredients:['a cup of imaginary sugar']}),original,'qwen'),/weren't in the source/);
+});
+
+test('an ingredient quantity is not a serving count, even when it is a literal source excerpt', () => {
+  const sourceText='Egg toast\nIngredients\n1 egg\n1 slice bread\nInstructions\nCook the egg for 2 minutes.\nPut the egg on the bread.';
+  const json=JSON.stringify({title:'Egg toast',servings:'1',time:'2 minutes',ingredients:['1 egg','1 slice bread'],steps:['Cook the egg for 2 minutes.','Put the egg on the bread.']});
+  for(const engine of ['qwen','nano']) {
+    const result=draftFromAiResponse(json,{...original,sourceText},engine);
+    assert.equal(result.servings,''); assert.equal(result.ingredients.length,2);
+    assert.equal(draftFromAiResponse(json,{...original,sourceText,servings:'My reviewed portion'},engine).servings,'My reviewed portion');
+  }
+  const explicit=sourceText+'\nServings: 1';
+  assert.equal(draftFromAiResponse(json,{...original,sourceText:explicit},'qwen').servings,'1');
+});
+
 test('invented amounts, temperatures, servings and names are rejected', () => {
   for (const change of [{ingredients:['2 cans black beans']},{steps:['Bake at 350 degrees for twenty minutes.']},{servings:'8'},{title:'Healthy chocolate fudge'},{time:'25 minutes'}]) assert.throws(()=>draftFromAiResponse(JSON.stringify({...response,...change}),original),/weren't in the source/);
 });

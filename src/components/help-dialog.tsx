@@ -93,10 +93,10 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
 
         {nativeApp ? <section className="help-section">
           <h3>Phone AI</h3>
-          <p>Optional Gemini Nano analyzes recipe text on this phone, including missing details supported by the source and run-together ingredient lists. There is no cloud AI fallback.</p>
+          <p>Optional Gemini Nano or the downloadable Qwen fallback analyzes recipe text on this phone, including missing details supported by the source and run-together ingredient lists. There is no cloud AI fallback.</p>
           <PhoneAiSetupSteps />
           <ul>
-            <li>Caption parsing, bundled image/video text recognition and your saved cookbook work without Nano. Downloading Nano cannot unlock blocked media or supply missing source facts.</li>
+            <li>Caption parsing, bundled image/video text recognition and your saved cookbook work without Nano. Downloading a model cannot unlock blocked media or supply missing source facts.</li>
             <li><strong>Speech recognition</strong> has separate readiness checks. Use <strong>Check speech</strong>, then download an offered Advanced or Basic speech model if needed. Nano being ready does not mean speech is ready.</li>
             <li>Once the required models are ready, processing available content runs locally. Getting a new online post or downloading model data still needs internet.</li>
           </ul>
@@ -138,6 +138,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
           <h3>Credits</h3>
           <ul>
             <li>Built with React, Vite and Capacitor. Icons by Lucide (ISC licence).</li>
+            <li>Qwen2.5-1.5B-Instruct by the Qwen team (Apache 2.0); local runtime llama.cpp (MIT). The full notices are bundled at licenses/Qwen2.5-Apache-2.0.txt and licenses/llama.cpp-MIT.txt in this app.</li>
             <li>Sample photo: <a href="https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg" target="_blank" rel="noopener noreferrer">IgorCalzone1 / CC BY-SA 4.0<span className="sr-only"> (opens in a new tab)</span></a>.</li>
             <li>Original creators keep the credit for their recipes.</li>
           </ul>

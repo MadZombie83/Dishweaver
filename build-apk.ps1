@@ -7,7 +7,7 @@ $sdk = (Resolve-Path -LiteralPath $SdkPath).Path
 foreach ($file in @('licenses/android-sdk-license')) {
     if (-not (Test-Path -LiteralPath (Join-Path $sdk $file))) { throw "SDK setup is incomplete: $file. See SDK-SETUP.md and review the licenses yourself." }
 }
-Write-Output 'Gradle may download missing SDK Platform 36 and Build Tools 35.0.0 using licenses you already accepted. New license requirements will stop the build.'
+Write-Output 'Gradle may download missing SDK Platform 36 and Build Tools, NDK 28.2.13676358 and CMake 3.31.6 using licenses you already accepted. New license requirements will stop the build.'
 foreach ($command in @('java', 'keytool', 'node', 'npm.cmd')) { Get-Command $command -ErrorAction Stop | Out-Null }
 $work = [System.IO.Path]::GetFullPath($WorkPath)
 New-Item -ItemType Directory -Path $work -Force | Out-Null

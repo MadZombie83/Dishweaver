@@ -3,6 +3,7 @@ import { draftFromAiResponse } from "./ai-recipe";
 import { parseSectionJson, type RecipeSection, type SpeechSegment } from "./recipe-sections";
 import type { Draft } from "./recipe";
 import { analysisSourceKey, hasSourceIngredientGroups, needsAutomaticAnalysis } from "./ingredient-separation";
+import { selectPhoneAiEngine, type PhoneAiEngine } from "./phone-ai-engine";
 
 const preference = "reelcipe-phone-ai";
 export function phoneAiEnabled() {
@@ -12,20 +13,24 @@ export function setPhoneAiEnabled(enabled: boolean) {
   try { localStorage.setItem(preference, enabled ? "enabled" : "disabled"); }
   catch { throw new Error("The phone-AI preference couldn't be saved on this device."); }
 }
-export async function analyzeOnDevice(draft: Draft): Promise<Draft> {
+export async function analyzeOnDevice(draft: Draft, requested: PhoneAiEngine | "auto" = "auto"): Promise<Draft> {
   if (!native) throw new Error("Phone AI is available only in the Android app.");
   if (!draft.sourceText.trim()) throw new Error("There is no readable source text to analyze yet.");
   const ingredientsOnly = draft.ingredients.length && draft.steps.length && draft.time && hasSourceIngredientGroups(draft);
-  const result = await LocalCookbook.analyzeRecipe({ text: draft.sourceText,
+  const engine = await selectPhoneAiEngine(LocalCookbook, requested);
+  const options = { text: draft.sourceText,
     ...(ingredientsOnly ? { ingredientText: draft.ingredients.join("\n") } : {}),
-  });
-  return draftFromAiResponse(result.json, draft);
+  };
+  const result = engine === "qwen" ? await LocalCookbook.analyzeQwenRecipe(options) : await LocalCookbook.analyzeRecipe(options);
+  return draftFromAiResponse(result.json, draft, engine);
 }
 /** Phone AI proposes the recipe boundaries inside a multi-recipe transcript; invalid output is ignored. */
 export async function suggestSections(segments: SpeechSegment[], durationMs: number): Promise<RecipeSection[] | null> {
   if (!native || !phoneAiEnabled() || segments.length < 4 || durationMs < 40000) return null;
   try {
-    const { json } = await LocalCookbook.analyzeSections({ segments: segments.slice(0, 120), durationMs: Math.round(durationMs) });
+    const engine = await selectPhoneAiEngine(LocalCookbook);
+    const options = { segments: segments.slice(0, 120), durationMs: Math.round(durationMs) };
+    const { json } = engine === "qwen" ? await LocalCookbook.analyzeQwenSections(options) : await LocalCookbook.analyzeSections(options);
     return parseSectionJson(json, segments, durationMs);
   } catch { return null; }
 }

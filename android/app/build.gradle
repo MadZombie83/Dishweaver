@@ -8,8 +8,9 @@ android {
         applicationId "app.reelcipe.cookbook"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 63
-        versionName "0.2.15"
+        versionCode 64
+        versionName "0.2.16"
+        externalNativeBuild { cmake { abiFilters "arm64-v8a", "x86_64"; arguments "-DANDROID_STL=c++_shared"; cppFlags "-O3" } }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,6 +18,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    ndkVersion "28.2.13676358"
+    externalNativeBuild { cmake { path file("src/main/cpp/CMakeLists.txt"); version "3.31.6" } }
     signingConfigs {
         debug {
             storeFile file(System.getenv('REELCIPE_DEBUG_KEYSTORE') ?: "${rootProject.projectDir}/../work/android-build/debug.keystore")

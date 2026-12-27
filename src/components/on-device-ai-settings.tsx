@@ -5,6 +5,7 @@ import { LocalCookbook, type PhoneAiDownload, type PhoneAiStatus } from "../lib/
 import { analyzeOnDevice, phoneAiEnabled, setPhoneAiEnabled } from "../lib/on-device-ai";
 import { phoneAiDownloadView, type DownloadOutcome } from "../lib/phone-ai-download";
 import { PhoneAiSetupSteps } from "./phone-ai-setup-steps";
+import { QwenSettings } from "./qwen-settings";
 
 const statusLabels = { available: "Ready", downloadable: "Model download needed", downloading: "Downloading", unavailable: "Not available on this device" };
 
@@ -16,6 +17,8 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
   const [downloadOutcome, setDownloadOutcome] = useState<DownloadOutcome>(null);
   const [enabled, setEnabled] = useState(phoneAiEnabled);
   const [tested, setTested] = useState(false);
+  const [qwenReady, setQwenReady] = useState(false);
+  const [qwenBusy, setQwenBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [speech, setSpeech] = useState<{ advanced?: string; basic?: string; message?: string } | null>(null);
   const [speechBusy, setSpeechBusy] = useState<null | "advanced" | "basic">(null);
@@ -105,7 +108,7 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
     const current = ++revision.current;
     setBusy("test"); setError(""); setTested(false);
     try {
-      const result = await analyzeOnDevice({ title: "", ingredients: [], steps: [], servings: "", time: "", sourceUrl: "", platform: "Text", creator: "", image: "", sourceText: "Egg toast\nIngredients\n1 egg\n1 slice bread\nInstructions\nCook the egg for 2 minutes.\nPut the egg on the bread." });
+      const result = await analyzeOnDevice({ title: "", ingredients: [], steps: [], servings: "", time: "", sourceUrl: "", platform: "Text", creator: "", image: "", sourceText: "Egg toast\nIngredients\n1 egg\n1 slice bread\nInstructions\nCook the egg for 2 minutes.\nPut the egg on the bread." }, "nano");
       if (result.ingredients.length !== 2 || !result.ingredients.includes("1 egg") || !result.ingredients.includes("1 slice bread") || result.steps.length !== 2 || !result.time.includes("2 minutes")) throw new Error("The device test didn't return all recipe details. Automatic analysis remains optional.");
       if (current === revision.current) setTested(true);
     } catch (error) { if (current === revision.current) setError((error as Error).message); }
@@ -143,9 +146,9 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
   const downloadView = phoneAiDownloadView(status?.status, progress, busy === "download", downloadOutcome, busy === "check");
   const downloadActive = downloadView.phase === "downloading" || downloadView.phase === "finalizing";
 
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="modal ai-settings"><DialogHeader><DialogTitle>Phone AI</DialogTitle><DialogDescription>Gemini Nano analyzes recipe text locally. Its model data must be downloaded before use; Automatic analysis is a separate setting.</DialogDescription></DialogHeader>
-    <details className="phone-ai-setup-guide"><summary>Step-by-step: download and enable Gemini Nano</summary><PhoneAiSetupSteps /></details>
-    <dl className="ai-status"><div><dt>Device</dt><dd>{status?.device || "Android"}</dd></div><div><dt>Status</dt><dd role="status">{busy === "check" ? "Checking..." : busy === "download" ? "Downloading..." : status ? statusLabels[status.status] : "Not checked"}</dd></div><div><dt>Recipe analysis</dt><dd>{tested ? "Device test passed" : "Not tested"}</dd></div></dl>
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="modal ai-settings"><DialogHeader><DialogTitle>Phone AI</DialogTitle><DialogDescription>Nano or the optional Qwen fallback analyzes recipe text locally. Download model data before use; Automatic analysis is a separate setting.</DialogDescription></DialogHeader>
+    <details className="phone-ai-setup-guide"><summary>Step-by-step: set up phone AI</summary><PhoneAiSetupSteps /></details>
+    <dl className="ai-status"><div><dt>Device</dt><dd>{status?.device || "Android"}</dd></div><div><dt>Nano status</dt><dd role="status">{busy === "check" ? "Checking..." : busy === "download" ? "Downloading..." : status ? statusLabels[status.status] : "Not checked"}</dd></div><div><dt>Nano recipe test</dt><dd>{tested ? "Device test passed" : "Not tested"}</dd></div></dl>
     <section className="ai-download" aria-labelledby="ai-download-title" data-phase={downloadView.phase}>
       <h3 id="ai-download-title">Gemini Nano download</h3>
       <div className="ai-download-state" role="status" aria-live="polite" aria-atomic="true">
@@ -155,15 +158,18 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
       {downloadView.showProgress && <div className="ai-progress"><progress aria-label="Model download" max={100} value={downloadView.percent} />{downloadView.percent !== undefined && <span>{downloadView.percent}%</span>}</div>}
       {downloadView.amount && <p className="ai-download-amount">{downloadView.amount}</p>}
       <div className="modal-actions">
-        {busy !== "download" && busy !== "test" && <button className="secondary-button" disabled={!!busy || refreshing} onClick={() => void check()}><RefreshCw size={16} />Check again</button>}
-        {status?.status === "downloadable" && busy !== "download" && <button className="primary-button" disabled={!!busy} onClick={() => void download()}><Download size={16} />{downloadOutcome === "failed" || downloadOutcome === "interrupted" ? "Retry download" : "Download model"}</button>}
-        {status?.status === "available" && <button className="primary-button" disabled={!!busy} onClick={() => void test()}>{busy === "test" ? <LoaderCircle size={16} className="loading-icon" /> : tested ? <Check size={16} /> : <Cpu size={16} />}Run device test</button>}
+        {busy !== "download" && busy !== "test" && <button className="secondary-button" disabled={!!busy || qwenBusy || refreshing} onClick={() => void check()}><RefreshCw size={16} />Check again</button>}
+        {status?.status === "downloadable" && busy !== "download" && <button className="primary-button" disabled={!!busy || qwenBusy} onClick={() => void download()}><Download size={16} />{downloadOutcome === "failed" || downloadOutcome === "interrupted" ? "Retry download" : "Download model"}</button>}
+        {status?.status === "available" && <button className="primary-button" disabled={!!busy || qwenBusy} onClick={() => void test()}>{busy === "test" ? <LoaderCircle size={16} className="loading-icon" /> : tested ? <Check size={16} /> : <Cpu size={16} />}Run device test</button>}
         {(busy === "download" || busy === "test") && <button className="secondary-button" onClick={() => void cancel()}><X size={16} />Cancel</button>}
       </div>
       {status?.status === "downloadable" && busy !== "download" && <p className="ai-note">Nano&apos;s model data is not installed yet. Tap Download model to start. Wi-Fi is recommended; downloading does not enable Automatic analysis.</p>}
       {status?.status === "unavailable" && <p className="ai-note">This phone&apos;s current Android/AICore configuration does not offer Nano to Dishweaver. Install offered Android, Google Play system and Android AICore updates, keep the phone online, then Check again. Updates do not guarantee support. Caption parsing, bundled text recognition and saved recipes remain usable.</p>}
-      <label className="ai-toggle"><span>Automatic analysis</span><input type="checkbox" role="switch" aria-describedby="nano-automatic-help" checked={enabled} disabled={!!busy || status?.status !== "available" && !enabled} onChange={event => toggle(event.target.checked)} /></label>
-      <p className="ai-note" id="nano-automatic-help">Off by default. Turn on after Nano is ready to analyze missing or grouped recipe text during imports. Downloading or running the device test does not enable it.</p>
+    </section>
+    {open && <QwenSettings disabled={!!busy || !!speechBusy} onReadyChange={setQwenReady} onBusyChange={setQwenBusy} />}
+    <section className="ai-download">
+      <label className="ai-toggle"><span>Automatic analysis</span><input type="checkbox" role="switch" aria-describedby="nano-automatic-help" checked={enabled} disabled={!!busy || qwenBusy || status?.status !== "available" && !qwenReady && !enabled} onChange={event => toggle(event.target.checked)} /></label>
+      <p className="ai-note" id="nano-automatic-help">Off by default. Turn on after Nano or Qwen is ready to analyze missing or grouped recipe text during imports. Downloading or running a test does not enable it.</p>
     </section>
     <section className="ai-download" aria-labelledby="speech-download-title">
       <h3 id="speech-download-title">Speech recognition</h3>
@@ -175,9 +181,9 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
       {speechProgress && <p className="ai-download-amount">{speechProgress}</p>}
       {speech?.message && <p className="ai-note">{speech.message}</p>}
       <div className="modal-actions" style={{marginTop:12}}>
-        <button className="secondary-button" disabled={!!busy || !!speechBusy} onClick={() => void checkSpeech()}>Check speech</button>
-        {speech?.advanced === "downloadable" && <button className="primary-button" disabled={!!busy || !!speechBusy} onClick={() => void downloadSpeech(0)}>Download advanced speech model</button>}
-        {speech?.basic === "downloadable" && <button className="secondary-button" disabled={!!busy || !!speechBusy} onClick={() => void downloadSpeech(1)}>Download basic speech model</button>}
+        <button className="secondary-button" disabled={!!busy || qwenBusy || !!speechBusy} onClick={() => void checkSpeech()}>Check speech</button>
+        {speech?.advanced === "downloadable" && <button className="primary-button" disabled={!!busy || qwenBusy || !!speechBusy} onClick={() => void downloadSpeech(0)}>Download advanced speech model</button>}
+        {speech?.basic === "downloadable" && <button className="secondary-button" disabled={!!busy || qwenBusy || !!speechBusy} onClick={() => void downloadSpeech(1)}>Download basic speech model</button>}
       </div>
     </section>
     {error && <p className="error-message" role="alert">{error}</p>}

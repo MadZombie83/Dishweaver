@@ -61,3 +61,11 @@ On Windows, use `.\android\gradlew.bat` instead of `./android/gradlew`.
 The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it over the existing app with `adb install -r`. Browser checks need local Chrome: `npm run test:browser:all`.
 
 The debug build uses the existing key at `work/android-build/debug.keystore`, or the path in `REELCIPE_DEBUG_KEYSTORE`. Keep that key so future builds can update the installed app. Do not create a replacement key, uninstall the app or clear its data to update.
+
+## Qwen native build tools (0.2.16+)
+
+In Android Studio SDK Manager, enable **Show Package Details** and install
+NDK **28.2.13676358** and CMake **3.31.6**. Review any new license terms
+yourself; build scripts must not accept them automatically. CMake downloads the
+pinned official llama.cpp source and verifies its archive checksum. No Qwen
+weights are downloaded during builds. See [Qwen build details](QWEN-DEVELOPMENT.md).

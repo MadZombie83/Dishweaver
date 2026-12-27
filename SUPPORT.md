@@ -12,12 +12,14 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Phone AI (optional)
 
-Phone AI uses on-device Gemini Nano to analyze source-supported recipe text and split run-together ingredient lists. It is off until you turn it on. **The APK does not include Nano's model data. Download it before use unless Phone AI already says Installed and ready.**
+Phone AI uses on-device Gemini Nano or the optional Qwen fallback to analyze source-supported recipe text and split run-together ingredient lists. It is off until you turn it on. **The APK does not include Nano's model data. Download it before use unless Phone AI already says Installed and ready.**
 
 1. Tap the chip icon (**Phone AI settings**) in the top bar.
 2. The dialog checks readiness when opened; **Check again** refreshes it. If **Model download needed** is shown, tap **Download model** under **Gemini Nano download** and keep Dishweaver open. Wi-Fi is recommended; allow enough storage.
 3. Wait for **Installed and ready**. A 100% download can still be preparing. If already ready, skip the download.
 4. **Run device test** is recommended. Then turn on **Automatic analysis** separately; downloading or testing does not turn it on.
+
+In 0.2.16 source, phones without ready Nano can explicitly download **Qwen (1.12 GB)** in **Qwen fallback**, wait through verification, then **Test Qwen** before enabling Automatic analysis. The published 0.2.15 APK has no Qwen fallback. S24 Ultra validation is pending; see [the test checklist](docs/QWEN-S24-TEST.md).
 
 See the [complete Phone AI guide](docs/PHONE-AI-SETUP.md), including separate Advanced/Basic speech setup. The expanded help and Basic download control are included in 0.2.15-preview. Caption parsing, bundled OCR and saved recipes work without Nano. Nano support depends on the phone's Android/AICore configuration, not just the app's Android 8 minimum. No Developer options, USB debugging, Gemini assistant app or API key is required.
 
