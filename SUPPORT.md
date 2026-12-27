@@ -44,10 +44,11 @@ If you cannot use GitHub, email **chezburbermerch@gmail.com**. Do not email pass
 
 ## Report a bug
 
-1. Check [existing issues](https://github.com/MadZombie83/Dishweaver/issues) for the same problem.
-2. Choose [Bug report](https://github.com/MadZombie83/Dishweaver/issues/new/choose).
-3. Describe the steps, expected result and actual result. Include the version and device/Android version.
-4. Share only a short, redacted error message or screenshot. Check screenshots for private information before posting.
+1. In builds after 0.2.15-preview, tap the bug icon or **Report a bug** in Help & about. Check the collected device details, add what happened, then copy the report, download it or open a GitHub issue. Nothing is sent until you choose.
+2. Check [existing issues](https://github.com/MadZombie83/Dishweaver/issues) for the same problem.
+3. Choose [Bug report](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for a report from outside the app or from the 0.2.15-preview APK.
+4. Describe the steps, expected result and actual result. Include the version and device/Android version.
+5. Share only a short, redacted error message or screenshot. Check screenshots for private information before posting.
 
 Never post passwords, API keys, pairing codes, private links, family data, databases, complete backups or signing files. Public posts can be copied even after deletion. Keep your original logs privately; we can ask for a safe excerpt if needed.
 
