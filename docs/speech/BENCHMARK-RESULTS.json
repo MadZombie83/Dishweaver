@@ -1,0 +1,136 @@
+{
+  "scope": "Developer CPU probe; synthetic quiet English only. No phone support claim.",
+  "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.43",
+  "processor": "Intel(R) Core(TM) i5-10500H CPU @ 2.50GHz",
+  "engine": {
+    "name": "whisper.cpp",
+    "version": "1.9.6",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "sourceUrl": "https://codeload.github.com/ggml-org/whisper.cpp/zip/96ec4d9823e9d0211944172da35f9f29134af990",
+    "sha256": "b11e0931fc90e3186c196f2fb3845a8018a8335db8e31fd03c559adb2bbce084",
+    "license": "MIT",
+    "notice": "licenses/whisper.cpp-MIT.txt"
+  },
+  "runs": [
+    {
+      "case": "fractions",
+      "reference": "Add one and a half cups of flour and two teaspoons of baking powder.",
+      "model": "base.en",
+      "durationSeconds": 3.975,
+      "coldSeconds": 2.064,
+      "realTimeFactor": 0.519,
+      "peakRssMiB": 235.2,
+      "exitCode": 0,
+      "transcript": "Add 1 1-1-1-1-2 cups of flour and 2 teaspoons of baking powder.",
+      "error": ""
+    },
+    {
+      "case": "fractions",
+      "reference": "Add one and a half cups of flour and two teaspoons of baking powder.",
+      "model": "base.en-q5_1",
+      "durationSeconds": 3.975,
+      "coldSeconds": 2.483,
+      "realTimeFactor": 0.625,
+      "peakRssMiB": 151.2,
+      "exitCode": 0,
+      "transcript": "Add 1.5 cups of flour and 2 teaspoons of baking powder.",
+      "error": ""
+    },
+    {
+      "case": "temperature",
+      "reference": "Bake at three hundred fifty degrees Fahrenheit for twenty minutes.",
+      "model": "base.en",
+      "durationSeconds": 3.69,
+      "coldSeconds": 1.996,
+      "realTimeFactor": 0.541,
+      "peakRssMiB": 235.4,
+      "exitCode": 0,
+      "transcript": "Bake at 350\u00b0F for 20 minutes.",
+      "error": ""
+    },
+    {
+      "case": "temperature",
+      "reference": "Bake at three hundred fifty degrees Fahrenheit for twenty minutes.",
+      "model": "base.en-q5_1",
+      "durationSeconds": 3.69,
+      "coldSeconds": 2.21,
+      "realTimeFactor": 0.599,
+      "peakRssMiB": 151.3,
+      "exitCode": 0,
+      "transcript": "Bake at 350\u00b0F for 20 minutes.",
+      "error": ""
+    },
+    {
+      "case": "ingredients",
+      "reference": "Add thirty grams of butter and four ounces of cheese.",
+      "model": "base.en",
+      "durationSeconds": 3.145,
+      "coldSeconds": 1.917,
+      "realTimeFactor": 0.61,
+      "peakRssMiB": 234.8,
+      "exitCode": 0,
+      "transcript": "Add 30 grams of butter and 4 ounces of cheese.",
+      "error": ""
+    },
+    {
+      "case": "ingredients",
+      "reference": "Add thirty grams of butter and four ounces of cheese.",
+      "model": "base.en-q5_1",
+      "durationSeconds": 3.145,
+      "coldSeconds": 1.955,
+      "realTimeFactor": 0.621,
+      "peakRssMiB": 151.2,
+      "exitCode": 0,
+      "transcript": "Add 30 grams of butter and 4 ounces of cheese.",
+      "error": ""
+    },
+    {
+      "case": "command-words-as-text",
+      "reference": "Next step. Set a timer for fifteen minutes.",
+      "model": "base.en",
+      "durationSeconds": 2.98,
+      "coldSeconds": 3.116,
+      "realTimeFactor": 1.046,
+      "peakRssMiB": 235.2,
+      "exitCode": 0,
+      "transcript": "Next step set a timer for 15 minutes.",
+      "error": ""
+    },
+    {
+      "case": "command-words-as-text",
+      "reference": "Next step. Set a timer for fifteen minutes.",
+      "model": "base.en-q5_1",
+      "durationSeconds": 2.98,
+      "coldSeconds": 2.189,
+      "realTimeFactor": 0.735,
+      "peakRssMiB": 151.3,
+      "exitCode": 0,
+      "transcript": "Next step set a timer for 15 minutes.",
+      "error": ""
+    },
+    {
+      "case": "silence",
+      "reference": "",
+      "model": "base.en",
+      "durationSeconds": 3.0,
+      "coldSeconds": 0.004,
+      "realTimeFactor": 0.001,
+      "peakRssMiB": 17.9,
+      "exitCode": 0,
+      "transcript": "",
+      "error": ""
+    },
+    {
+      "case": "silence",
+      "reference": "",
+      "model": "base.en-q5_1",
+      "durationSeconds": 3.0,
+      "coldSeconds": 0.007,
+      "realTimeFactor": 0.002,
+      "peakRssMiB": 17.9,
+      "exitCode": 0,
+      "transcript": "",
+      "error": ""
+    }
+  ]
+}

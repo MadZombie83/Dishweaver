@@ -1,6 +1,6 @@
 # Release signing
 
-Preview APKs through **0.2.16-preview** are signed with the shared debug key
+Preview APKs through **0.2.18-preview** are signed with the shared debug key
 (`work/android-build/debug.keystore`, certificate SHA-256
 `5b2032e2d087141c3eff53d8a84a4d81b45d9814197292566ef1cac596a86258`). That key is
 for preview installs and updates only. Anyone who has it can sign an update, so
@@ -67,7 +67,7 @@ own key and rollout plan.
 
 Android only updates an app in place when the new APK has the same signing
 certificate as the installed one. A release-key APK therefore **cannot** be
-installed over a 0.2.9–0.2.16 preview; Android rejects it with
+installed over a 0.2.9–0.2.18 preview; Android rejects it with
 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Keep the preview key for preview updates,
 or move a phone to the release channel once:
 

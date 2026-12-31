@@ -1,6 +1,6 @@
 {
   "name": "reelcipe-android",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,6 +18,7 @@
     "test:qwen": "node tests/run-browser.mjs qwen",
     "test:fcc": "node tests/run-browser.mjs fcc",
     "test:backup": "node tests/run-browser.mjs backup",
+    "test:speech": "node tests/run-browser.mjs speech",
     "test:browser:all": "node tests/run-browser.mjs all"
   },
   "dependencies": {

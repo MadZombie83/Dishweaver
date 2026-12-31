@@ -62,13 +62,16 @@
         Google's ML Kit speech recognition SDK is pinned to alpha2
         (com.google.mlkit:genai-speech-recognition:1.0.0-alpha2). That SDK refuses even local
         file transcription unless the calling app holds RECORD_AUDIO on this device.
-        Dishweaver only transcribes the post's own audio file on the phone: there is no fromMic(),
-        AudioRecord or microphone recording code, and transcripts never leave the device. Android
+        That import path only transcribes the post's own audio file, never fromMic().
+        Separately, optional Voice & speech uses AudioRecord only after explicit Start recording,
+        stops on cancellation/backgrounding, and keeps recordings in memory. Audio and transcripts
+        never leave the device through the dictation engine. Android
         asks for this permission in context before file transcription; if the cook denies it, or
         the speech model or SDK is unavailable, captions, photos and on-screen text still import.
         See docs/SDK-GUARDRAILS.md for the SDK pin and degradation notes.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!--
         The camera is used in two places, both on the phone: the Family Command Center pairing

@@ -35,6 +35,9 @@ try {
     const local = await import('/src/lib/local-store.ts');
     const auto = await import('/src/lib/fcc-auto.ts');
     const sync = await import('/src/lib/fcc-sync.ts');
+    // Complete the unpaired startup before seeding runtime pairing fixtures.
+    // Production pairing writes its token vault after this hydration step.
+    await auto.syncReady();
     const recipe = { title: 'Journal recipe', ingredients: ['1 onion'], steps: ['Simmer.'], servings: '2', time: '', sourceUrl: '', platform: 'Text', creator: '', image: 'data:image/jpeg;base64,' + 'A'.repeat(93000), sourceText: '' };
     const key = 'reelcipe-fcc-sync';
     const paired = () => ({ ...sync.emptySyncState(), pairing: { url: 'https://fcc.invalid', token: 'a'.repeat(32) } });
@@ -44,6 +47,8 @@ try {
     const unpaired = { changes: (await local.readSyncChanges()).length, pending: Object.keys(sync.loadSyncState().pending).length, storageCharacters: (localStorage.getItem(key) || '').length };
 
     sync.saveSyncState(paired());
+    const { syncTokenVault } = await import('/src/lib/fcc-token.ts');
+    await syncTokenVault.write('a'.repeat(32));
     const saved = await local.saveRecipe(recipe); auto.queueSavedRecipe(saved);
     const first = (await local.readSyncChanges()).find(row => row.id === saved.id);
     const second = await local.saveRecipe({ ...saved, title: 'Newer journal revision' });
@@ -73,13 +78,19 @@ try {
     const survivesWebStorage = (await local.readSyncChanges()).some(row => row.id === independent.id);
 
     // Address verification must merge into the newest state and never undo unpairing.
-    let release;
-    window.fetch = () => new Promise(resolve => { release = () => resolve(new Response('{}')); });
+    let release, requestStarted;
+    let started = new Promise(resolve => { requestStarted = resolve; });
+    window.fetch = () => new Promise(resolve => { release = () => resolve(new Response('{}')); requestStarted(); });
     const address = auto.updateServerAddress('https://new-fcc.invalid');
+    // Keystore hydration now yields before fetch. Wait for the request itself,
+    // so this still tests edits made while validation is in flight.
+    await Promise.race([started, address]);
     sync.saveSyncState({ ...sync.loadSyncState(), cursor: 'newer-cursor', known: { [saved.id]: { recipeId: 'server-recipe', version: 7, updatedAt: '' } } });
     release(); await address;
     const kept = sync.loadSyncState();
+    started = new Promise(resolve => { requestStarted = resolve; });
     const staleAddress = auto.updateServerAddress('https://another-fcc.invalid');
+    await Promise.race([started, staleAddress]);
     auto.unpair(); release(); let staleRejected = false;
     try { await staleAddress; } catch { staleRejected = true; }
     const addressRace = kept.cursor === 'newer-cursor' && kept.known[saved.id]?.version === 7 && staleRejected && !auto.isPaired();

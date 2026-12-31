@@ -4,7 +4,7 @@ Dishweaver is an **Android-only** app for Android 8.0 or newer. There is no iPho
 
 ## Get started
 
-1. Download the [0.2.17-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.17-preview/dishweaver-0.2.17-debug.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.17-preview). See [build notes](docs/RELEASE-0.2.17-preview.md) for verification and limitations. The APK includes the safety pass (Keystore-backed pairing, backup reminder and second-copy note), **Take photo**, the **Qwen fallback** and the expanded help described below. Most people do not need to build source code.
+1. Download the [0.2.18-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.18-preview/dishweaver-0.2.18-debug.apk), or open [the release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.18-preview). See [release notes](docs/RELEASE-0.2.18-preview.md) for verification and limitations. This preview adds experimental, optional offline dictation to the safety pass (Keystore-backed pairing, backup reminder and second-copy note), **Take photo**, the **Qwen fallback** and the expanded help described below. Phone speech testing is still pending. Most people do not need to build source code.
 2. Back up your recipes before updating. The app stores them in a local database on the phone. Tap **Back up cookbook** and keep the file safe: Android backup is off, so uninstalling erases the cookbook. Dishweaver shows the last backup time and reminds you when a backup is due.
 3. Install it over the existing app with `adb install -r`. Do not uninstall the app or clear its data. **Back up first if you move from a debug-signed preview to a release-signed APK:** Android cannot update across signing keys. See [release signing](docs/RELEASE-SIGNING.md) for the backup, uninstall, install, restore and re-pair steps.
 4. Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe with **Read recipe image** → **Take photo**, or choose screenshots, images or a saved video of the recipe.
@@ -23,7 +23,16 @@ In 0.2.16-preview, phones without ready Nano can explicitly download **Qwen (1.1
 
 See the [complete Phone AI guide](docs/PHONE-AI-SETUP.md), including separate Advanced/Basic speech setup. The expanded help and Basic download control are included in 0.2.15-preview. Caption parsing, bundled OCR and saved recipes work without Nano. Nano support depends on the phone's Android/AICore configuration, not just the app's Android 8 minimum. No Developer options, USB debugging, Gemini assistant app or API key is required.
 
-Speech readiness is checked separately in **Speech recognition → Check speech**. Transcribing a post's own audio may ask Android for audio access; the tested Galaxy required it even for file input. Dishweaver never records from the microphone. If speech is unavailable or its SDK or model fails, captions, photos and printed text still import. The unstable Google ML Kit SDKs for Nano (beta) and speech (alpha) are pinned to tested versions; see [SDK guardrails](docs/SDK-GUARDRAILS.md). Downloading Nano cannot unlock blocked video/audio. New online imports and missing models require internet even though AI processing is local; see [data and network use](README.md#data-and-network-use).
+Speech readiness is checked separately in **Speech recognition → Check speech**. Transcribing a post's own audio may ask Android for audio access; the tested Galaxy required it even for file input. This imported-post transcription path does not record the microphone. If speech is unavailable or its SDK or model fails, captions, photos and printed text still import. The unstable Google ML Kit SDKs for Nano (beta) and speech (alpha) are pinned to tested versions; see [SDK guardrails](docs/SDK-GUARDRAILS.md). Downloading Nano cannot unlock blocked video/audio. New online imports and missing models require internet even though AI processing is local; see [data and network use](README.md#data-and-network-use).
+
+## Optional dictation (experimental, 0.2.18-preview)
+
+The 0.2.18-preview APK adds **Voice & speech**, off by default, with an explicit
+141 MiB English model download and editable review before insertion. It records
+only after **Start recording**, keeps audio in memory, and processes on the
+phone. See [the speech guide](docs/speech/README.md). Phone validation is
+pending. This does not replace Phone AI's Advanced/Basic imported-audio
+transcription.
 
 ## Backups and Family Command Center
 
@@ -35,7 +44,7 @@ Speech readiness is checked separately in **Speech recognition → Check speech*
 ## Android permissions
 
 - **Internet**: used for imports, requested model downloads and optional Family Command Center sync.
-- **Audio access**: requested only when speech transcription is used on a post's own audio. Google's alpha speech SDK requires it even for a local file. The app does not record from the microphone, and captions or printed text still import if you deny it.
+- **Audio access**: used for post-audio transcription (Google's SDK requires it even for files). The 0.2.18-preview APK also requests it for optional dictation only after **Start recording**. Denial leaves typing, captions and printed text usable.
 - **Camera**: optional; used for the Family Command Center QR scanner and for **Take photo** in **Read recipe image** when importing a recipe from a photo. Both stay on the phone. You can deny it, choose an image from files, and type the pairing code instead.
 - **Vibrate**: used for cook timers; Android does not show a prompt for it.
 

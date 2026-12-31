@@ -8,7 +8,7 @@ Paste a TikTok, Instagram or Facebook link, take a photo of a printed recipe, or
 
 ## Install
 
-**[Download the 0.2.17-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.17-preview/dishweaver-0.2.17-debug.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.17-preview). The APK includes the safety pass below, plus **Take photo**, the **Qwen fallback** and the updated help. See [build notes](docs/RELEASE-0.2.17-preview.md) for verification and limitations. Back up your recipes before updating.
+**[Download the 0.2.18-preview APK](https://github.com/MadZombie83/Dishweaver/releases/download/v0.2.18-preview/dishweaver-0.2.18-debug.apk)**, or open the [release page and checksum](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.18-preview). This preview adds experimental, optional offline dictation (English) to the 0.2.17 safety pass and the 0.2.16 features (**Take photo**, the **Qwen fallback**, updated help). Phone speech testing is still pending. See [release notes](docs/RELEASE-0.2.18-preview.md) for verification and limitations. Back up your recipes before updating.
 
 Dishweaver is an update to the existing Android app (package `app.reelcipe.cookbook`). Install it over the old version with `adb install -r`. Do not uninstall the app or clear its data, or your saved recipes will be lost.
 
@@ -47,13 +47,19 @@ The Google ML Kit SDKs used for Nano (beta) and speech (alpha) are pinned to tes
 Dishweaver declares these Android permissions:
 
 - **Internet**: imports, model downloads you start, and optional Family Command Center sync.
-- **Audio access** (`RECORD_AUDIO`): requested only when speech transcription uses Google's speech engine on a post's own audio. The app never records from the microphone. If you deny it, or speech is unavailable, captions and readable text still import.
+- **Audio access** (`RECORD_AUDIO`): used by Google's file-transcription SDK and, in 0.2.18-preview, optional microphone dictation after **Start recording**. Dictation stops on cancel or backgrounding, processes locally, and requires reviewed insertion. If you deny it, captions, readable text and typing still work.
 - **Camera**: optional; used for the Family Command Center QR scanner and for **Take photo** in **Read recipe image** when importing a recipe from a photo. Both stay on the phone. You can deny it, choose an image from files, and type the pairing code instead.
 - **Vibrate**: used for cook timers; no runtime prompt.
 
 No account, contacts, location or storage permission is needed.
 
 ## Data and network use
+
+Optional dictation (experimental, 0.2.18-preview) keeps microphone audio in
+memory, discards it on completion/cancellation and makes no recognition requests
+to a server. The model download contacts Hugging Face only when requested.
+Accepted text follows the existing recipe storage, backup and optional FCC sync
+paths.
 
 Recipe AI, text recognition and speech processing run on the phone. Saved recipes
 open offline, but retrieving new posts/media and missing model data needs internet.
@@ -76,20 +82,28 @@ Dishweaver-owned code is **source-available proprietary software**, not open sou
 
 The Qwen fallback and recipe photo capture are included in **0.2.16-preview** and later previews. Build and architecture details are in [Qwen development](docs/QWEN-DEVELOPMENT.md); [Qwen validation](docs/QWEN-VALIDATION.md) records the tests and limits.
 
+## Optional offline dictation (experimental, 0.2.18-preview)
+
+The 0.2.18-preview APK adds experimental **Voice & speech** settings and
+reviewed English dictation for recipe text, names, ingredients, instructions,
+notes and search. It is Android-only, off by default, and requires an explicit
+141 MiB Whisper Base English download. See
+[setup, architecture and validation](docs/speech/README.md). Phone speech
+acceptance is still pending; this remains an experimental preview, not a
+commercial speech release. See [release notes](docs/RELEASE-0.2.18-preview.md)
+and [the test-build record](docs/TEST-BUILD-0.2.18.md).
+
 ## Current preview
 
-Current published preview: **0.2.17-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.17-preview) provides `dishweaver-0.2.17-debug.apk` and `SHA256SUMS.txt`. See [build notes](docs/RELEASE-0.2.17-preview.md) for validation scope and [safety pass notes](docs/SAFETY-PASS-0.2.17.md) for the security work. The 0.2.16, 0.2.15 and 0.2.14 releases remain historical. This is not a Google Play release.
+Current published preview: **0.2.18-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.18-preview) provides `dishweaver-0.2.18-debug.apk` and `SHA256SUMS.txt`. See [release notes](docs/RELEASE-0.2.18-preview.md) for validation scope and remaining speech limits; [safety pass notes](docs/SAFETY-PASS-0.2.17.md) describe the security work carried over from 0.2.17. The 0.2.17, 0.2.16, 0.2.15 and 0.2.14 releases remain historical. This is not a Google Play release. The 0.2.18 preview is experimental: phone speech validation is still pending.
 
-Changes since 0.2.16-preview:
+Changes since 0.2.17-preview:
 
-- **Keystore-backed Family Command Center pairing:** the sync token is stored encrypted with an Android Keystore key instead of in WebView localStorage. Existing paired installs migrate without pairing again; repoint-without-re-pair keeps the same token. If migration fails, recipes stay and the app asks you to pair again.
-- **Backup reminder and second copy:** the cookbook shows the last-backup time and reminds you when a backup is due, with **Not now** to wait a week. Paired households see that Family Command Center sync is their second copy in the status line, reminder and FCC dialog.
-- **Native backup export fix:** backup files are staged outside the pending plugin call, so exporting a real cookbook no longer crashes Android's file picker with `TransactionTooLargeException`.
-- **Release signing config:** release keys stay outside the repository and unconfigured release builds fail clearly. Preview APKs stay debug-signed so they update installed previews.
-- **ML Kit guardrails:** Speech (alpha2) and Prompt (beta4) SDKs stay pinned and fail gracefully without losing captions, photos or printed text. The `RECORD_AUDIO` manifest explanation is current.
+- **Optional offline dictation (experimental):** **Voice & speech settings** adds off-by-default English dictation for recipe text, names, ingredients, instructions, notes and search. It needs an explicit 141 MiB Whisper Base English download, records only after **Start recording**, keeps audio in memory, stops on Cancel or backgrounding, processes on the phone, and inserts text only after review and explicit acceptance. The model is not in the APK. This is separate from Phone AI's Advanced/Basic transcription of imported post audio.
+- The 0.2.17 safety work remains included: **Keystore-backed Family Command Center pairing** (existing paired installs migrate without pairing again), **backup reminder and second copy**, the **native backup export fix**, **release signing configuration** with clear errors when unconfigured, and **ML Kit guardrails**.
 - The 0.2.16-preview features remain included: **Take photo**, saved-video text reading, flipped cook-time addition and the optional **Qwen fallback**.
 
-The APK is signed with the existing debug key so it can update an installed preview. The database format, preferences, backup format and Family Command Center sync are unchanged. The 0.2.17 update kept all 17 recipes and the paired sync connection on the owner's phone; the real-phone release gate imported and synced a test recipe to Family Command Center and then removed it. See the [build notes](docs/RELEASE-0.2.17-preview.md) for checks and remaining phone limits. Back up before updating.
+The APK is signed with the existing debug key so it can update an installed preview. The database format, preferences, backup format and Family Command Center sync are unchanged. On the owner's phone, the 0.2.18 update kept all 17 recipes; the database and preferences were byte-identical after installation, and the app launched without a crash. Hands-on speech accuracy, microphone lifecycle, offline and performance checks remain pending. See the [release notes](docs/RELEASE-0.2.18-preview.md) for checks and limits. Back up before updating.
 
 ## Questions and bug reports
 
@@ -97,7 +111,7 @@ Use [Issues](https://github.com/MadZombie83/Dishweaver/issues/new/choose) for re
 
 ## Developers and testers
 
-The current source version is **0.2.17** (versionCode 65), published under tag **v0.2.17-preview** on branch `safety/keystore-backup-signing`; `main` and earlier tags are unchanged. 0.2.17 adds Keystore-backed sync pairing, release signing config, backup reminders, the native backup export fix and SDK guardrails; see [safety pass notes](docs/SAFETY-PASS-0.2.17.md) and [release notes](docs/RELEASE-0.2.17-preview.md).
+The current source version is **0.2.18** (versionCode 66), published as **0.2.18-preview** under tag **v0.2.18-preview** on branch `safety/keystore-backup-signing`; `main` and earlier tags are unchanged. 0.2.18 adds experimental optional offline dictation on top of the 0.2.17 safety pass; see [release notes](docs/RELEASE-0.2.18-preview.md), [speech guide](docs/speech/README.md) and [safety pass notes](docs/SAFETY-PASS-0.2.17.md).
 
 Requirements: Node.js, npm, JDK 21 and the Android SDK (Platform 36, Build-Tools 35.0.0, NDK 28.2.13676358 and CMake 3.31.6). Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_USER_HOME` to your local tools. See [Android SDK setup](docs/SDK-SETUP.md).
 

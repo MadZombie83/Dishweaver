@@ -109,7 +109,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
           <ul>
             <li>A link that needs a login, or a private post, can&apos;t be read. Paste its caption with <strong>Add recipe</strong> instead.</li>
             <li>A post&apos;s audio may be refused even when its caption works; the rest of the recipe still imports.</li>
-            <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. Dishweaver never records from the microphone. If speech isn&apos;t available, captions and printed text still import.</li>
+            <li>Transcribing audio asks Android for audio access because Google&apos;s speech engine requires it for a file. That import path does not record the microphone. Optional Voice &amp; speech dictation records only after Start recording and requires reviewed insertion. If speech isn&apos;t available, captions and printed text still import.</li>
             <li>The Family Command Center QR scanner and <strong>Take photo</strong> may ask for camera access. You can deny it, choose an image from files, and type the pairing code instead.</li>
             <li>Saved entries Dishweaver can&apos;t read are hidden behind a notice. <strong>Review and delete</strong> clears only those.</li>
           </ul>
@@ -142,6 +142,7 @@ export function HelpDialog({ open, onOpenChange, nativeApp }: {
             <li>Built with React, Vite and Capacitor. Icons by Lucide (ISC licence).</li>
             <li>Qwen2.5-1.5B-Instruct by the Qwen team (Apache 2.0); local runtime llama.cpp (MIT). The full notices are bundled at licenses/Qwen2.5-Apache-2.0.txt and licenses/llama.cpp-MIT.txt in this app.</li>
             <li>Sample photo: <a href="https://commons.wikimedia.org/wiki/File:Spaghetti_aglio_e_olio_(La_Mirada_Restaurant_Richardstra%C3%9Fe_Berlin).jpg" target="_blank" rel="noopener noreferrer">IgorCalzone1 / CC BY-SA 4.0<span className="sr-only"> (opens in a new tab)</span></a>.</li>
+            <li>Optional dictation: whisper.cpp and OpenAI Whisper Base English (MIT). <a href="/licenses/whisper.cpp-MIT.txt" target="_blank" rel="noopener noreferrer">Engine notice (opens in a new tab)</a> and <a href="/licenses/Whisper-MIT.txt" target="_blank" rel="noopener noreferrer">model notice (opens in a new tab)</a>. Phone validation is pending.</li>
             <li>Original creators keep the credit for their recipes.</li>
           </ul>
         </section>

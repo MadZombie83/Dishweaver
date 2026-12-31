@@ -1,0 +1,18 @@
+apply plugin: 'com.android.library'
+
+// Separate CMake graph and hidden symbols keep Whisper's GGML independent of Qwen's.
+buildDir = file('../../work/speech-native-build')
+android {
+    namespace 'app.reelcipe.speech'
+    compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion '28.2.13676358'
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+        externalNativeBuild { cmake { abiFilters 'arm64-v8a', 'x86_64'; arguments '-DANDROID_STL=c++_shared' } }
+    }
+    externalNativeBuild { cmake {
+        path file('src/main/cpp/CMakeLists.txt')
+        version '3.31.6'
+        buildStagingDirectory file('../../work/speech-native-cxx')
+    } }
+}

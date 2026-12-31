@@ -37,6 +37,8 @@ test('the RECORD_AUDIO manifest explanation stays current for Play review', () =
   assert.match(comment, /fromMic\(\)/);
   assert.match(comment, /AudioRecord/);
   assert.match(comment, /never leave the device/i);
+  assert.match(comment, /explicit Start recording/);
+  assert.match(comment, /cancellation\/backgrounding/);
   assert.match(comment, /SDK is unavailable[\s\S]*still import/i);
   assert.match(manifest, /<uses-permission android:name="android\.permission\.RECORD_AUDIO" \/>/);
 });

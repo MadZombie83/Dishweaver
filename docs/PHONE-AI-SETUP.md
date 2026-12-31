@@ -76,7 +76,7 @@ pipeline can use a ready speech engine even with Automatic analysis off.
 
 Android may ask for audio/recording permission for file transcription. On the
 tested Galaxy, the speech SDK required `RECORD_AUDIO` for file input. Dishweaver
-reads the selected post/video's own audio and has no microphone-capture path.
+reads the selected post/video's own audio; this import path does not capture the microphone. Separate optional dictation (experimental, 0.2.18-preview) is described in [Voice & speech](speech/README.md).
 Denying permission leaves accessible captions and printed text usable; missing
 speech details remain incomplete.
 

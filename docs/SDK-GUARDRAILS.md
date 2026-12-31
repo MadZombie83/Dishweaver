@@ -53,10 +53,11 @@ drift or if a failure guard is removed.
 
 ## `RECORD_AUDIO` explanation for Play review
 
-Dishweaver declares `android.permission.RECORD_AUDIO` only because the pinned
-ML Kit speech SDK refuses even **local file** transcription without it. The
-app never records from the microphone: there is no `fromMic()`, `AudioRecord`
-or microphone-capture code in the project.
+The pinned ML Kit speech SDK requires `android.permission.RECORD_AUDIO` even
+for **local file** transcription. That import path does not call `fromMic()`.
+The separate optional dictation module in 0.2.18-preview uses `AudioRecord` after
+explicit Start recording, with foreground cancellation and in-memory audio;
+see [the speech guide](speech/README.md). The 0.2.17 APK predates it.
 
 - Android asks for audio access in context before transcribing a post's own
   audio file. Denying it leaves captions, photo OCR, video text and the rest of
@@ -69,7 +70,7 @@ or microphone-capture code in the project.
   declaration. Keep it in step with the pinned SDK and the code before any Play
   review or release.
 - `tests/sdk-guardrails.test.mjs` checks that the manifest comment still names
-  the pinned alpha version, the file-only use, the no-microphone statement and
+  the pinned alpha version, the file-transcription path, explicit recording and
   the fallback behavior.
 
 See [Phone AI setup](PHONE-AI-SETUP.md) for the cook-facing controls and

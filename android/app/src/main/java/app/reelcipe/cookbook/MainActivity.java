@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LocalCookbookPlugin.class);
+        registerPlugin(OfflineSpeechPlugin.class);
         super.onCreate(state);
     }
 }

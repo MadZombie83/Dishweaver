@@ -1,0 +1,31 @@
+cmake_minimum_required(VERSION 3.22)
+project(dishweaver_speech LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_compile_options(-O3)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE)
+set(GGML_BLAS OFF CACHE BOOL "" FORCE)
+include(FetchContent)
+FetchContent_Declare(whisper
+    URL https://codeload.github.com/ggml-org/whisper.cpp/zip/96ec4d9823e9d0211944172da35f9f29134af990
+    URL_HASH SHA256=b11e0931fc90e3186c196f2fb3845a8018a8335db8e31fd03c559adb2bbce084
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(whisper)
+if(ANDROID)
+    add_library(dishweaver_speech SHARED speech_engine.cpp speech_jni.cpp)
+    target_link_libraries(dishweaver_speech PRIVATE whisper)
+    target_link_options(dishweaver_speech PRIVATE "-Wl,-z,max-page-size=16384"
+        "-Wl,--exclude-libs,ALL" "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+else()
+    # Developer-only CPU benchmark. This does not create a desktop app release.
+    add_executable(speech-probe speech_engine.cpp speech_probe.cpp)
+    target_link_libraries(speech-probe PRIVATE whisper)
+endif()

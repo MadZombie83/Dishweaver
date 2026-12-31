@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "processing": "device",
+  "engine": {
+    "name": "whisper.cpp",
+    "version": "1.9.6",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "sourceUrl": "https://codeload.github.com/ggml-org/whisper.cpp/zip/96ec4d9823e9d0211944172da35f9f29134af990",
+    "sha256": "b11e0931fc90e3186c196f2fb3845a8018a8335db8e31fd03c559adb2bbce084",
+    "license": "MIT",
+    "notice": "licenses/whisper.cpp-MIT.txt"
+  },
+  "models": [
+    {
+      "id": "base.en",
+      "file": "ggml-base.en.bin",
+      "repository": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "sourceUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin",
+      "sizeBytes": 147964211,
+      "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+      "language": "en",
+      "license": "MIT",
+      "licenseEvidence": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/README.md",
+      "upstreamDigestEvidence": "https://huggingface.co/api/models/ggerganov/whisper.cpp/revision/5359861c739e955e79d9a303bcbc70fb988958b1?blobs=true",
+      "notice": "licenses/Whisper-MIT.txt",
+      "conversion": "Official ggerganov/whisper.cpp conversion of OpenAI Whisper weights",
+      "releaseStatus": "experimental-device-validation-pending"
+    }
+  ],
+  "evaluationCandidates": [
+    {
+      "id": "base.en-q5_1",
+      "file": "ggml-base.en-q5_1.bin",
+      "repository": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "sourceUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin",
+      "sizeBytes": 59721011,
+      "sha256": "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f",
+      "language": "en",
+      "license": "MIT",
+      "licenseEvidence": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/README.md",
+      "upstreamDigestEvidence": "https://huggingface.co/api/models/ggerganov/whisper.cpp/revision/5359861c739e955e79d9a303bcbc70fb988958b1?blobs=true",
+      "notice": "licenses/Whisper-MIT.txt",
+      "conversion": "Official ggerganov/whisper.cpp conversion of OpenAI Whisper weights",
+      "releaseStatus": "experimental-device-validation-pending"
+    }
+  ]
+}

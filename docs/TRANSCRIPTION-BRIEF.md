@@ -1,3 +1,9 @@
+> Scope update: this historical brief concerns transcription of imported media.
+> Optional microphone dictation is a separate experimental module (0.2.18-preview);
+> see [Voice & speech](speech/README.md). Its explicit foreground recording
+> controls supersede app-wide no-microphone statements here, not the file-import
+> policy.
+
 # Reelcipe: Automatic Shared-Link Imports With Local Transcription
 
 > Historical planning brief from the 0.1.x series. Dishweaver is now an Android-only app; see [README.md](../README.md) for the current 0.2.16 preview and setup.

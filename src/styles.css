@@ -412,3 +412,13 @@ summary { cursor: pointer; color: var(--ink-muted); }
 .fcc-meals li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
 .fcc-meal-type { text-transform: capitalize; font-size: 12px; letter-spacing: .04em; color: var(--ink-faint); min-width: 68px; }
 .fcc-plan-title { margin: 20px 0 8px; font-size: 16px; }
+
+/* Optional local speech controls retain the existing field layout when disabled. */
+.voice-field-control { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.voice-field-button, .voice-settings-button { min-height: 44px; min-width: 44px; }
+.voice-toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 12px 0; }
+.voice-toggle input { width: 20px; height: 20px; }
+.voice-settings p, .dictation-dialog p { overflow-wrap: anywhere; margin: 12px 0; }
+.voice-settings progress { width: 100%; }
+.voice-suggestion { border: 1px solid var(--line); padding: 12px; border-radius: 10px; margin: 12px 0; }
+.dictation-dialog .text-input { margin: 8px 0 12px; }

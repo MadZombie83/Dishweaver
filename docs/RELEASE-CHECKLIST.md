@@ -6,7 +6,15 @@ anything not verified in the release notes.
 
 ## 1. Real-device gate (mandatory)
 
+For a build containing optional microphone dictation, also complete the
+[speech-specific release gates](speech/README.md#release-gates-still-requiring-a-device).
+The working-tree speech feature is experimental; browser doubles and desktop
+CPU benchmarks do not clear its on-phone privacy or quantity-accuracy gates.
+
 0.2.15-preview was published without a phone install. That must not repeat.
+The 0.2.18-preview pre-release was published as an experimental preview at the
+owner's direction with the speech device gates below still open; that does not
+change this checklist for any commercial release or future preview.
 
 - [ ] Install the candidate APK on a real Android phone with existing data.
       Use `adb install -r` over the installed app when the signing key is the

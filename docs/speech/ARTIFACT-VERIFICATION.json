@@ -1,0 +1,12 @@
+{
+  "base.en": {
+    "bytes": 147964211,
+    "verifiedSha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+    "upstreamEvidence": "https://huggingface.co/api/models/ggerganov/whisper.cpp/revision/5359861c739e955e79d9a303bcbc70fb988958b1?blobs=true"
+  },
+  "base.en-q5_1": {
+    "bytes": 59721011,
+    "verifiedSha256": "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f",
+    "upstreamEvidence": "https://huggingface.co/api/models/ggerganov/whisper.cpp/revision/5359861c739e955e79d9a303bcbc70fb988958b1?blobs=true"
+  }
+}

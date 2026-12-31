@@ -1,0 +1,228 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "Dishweaver optional Android speech module",
+      "version": "development-on-0.2.17"
+    },
+    "properties": [
+      {
+        "name": "dishweaver:inventory-scope",
+        "value": "New speech module only; existing app dependencies retain their existing inventory and notices"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "speech-whisper",
+      "name": "whisper.cpp",
+      "version": "96ec4d9823e9d0211944172da35f9f29134af990",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b11e0931fc90e3186c196f2fb3845a8018a8335db8e31fd03c559adb2bbce084"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://codeload.github.com/ggml-org/whisper.cpp/zip/96ec4d9823e9d0211944172da35f9f29134af990"
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Native CPU runtime; no example server, Python, GPU or FFmpeg linked"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-ggml",
+      "name": "ggml (vendored in whisper.cpp)",
+      "version": "96ec4d9823e9d0211944172da35f9f29134af990",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:source",
+          "value": "Same pinned whisper.cpp archive; no independently floating GGML checkout"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-cxx",
+      "name": "LLVM C++ runtime (Android NDK)",
+      "version": "28.2.13676358",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 WITH LLVM-exception"
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Shared runtime already used by Qwen; additional legacy notices retained in LLVM-runtime-NOTICE.txt"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "base.en",
+      "name": "OpenAI Whisper base.en",
+      "version": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin"
+        },
+        {
+          "type": "license",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/README.md"
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Separate opt-in download; not packaged in APK"
+        },
+        {
+          "name": "dishweaver:bytes",
+          "value": "147964211"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-capacitor",
+      "name": "Capacitor Android bridge",
+      "version": "8.5.2",
+      "purl": "pkg:npm/%40capacitor/android@8.5.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Existing app dependency reused by native plugin/download manager; no new package upgrade"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-okhttp",
+      "name": "OkHttp",
+      "version": "4.12.1",
+      "purl": "pkg:maven/com.squareup.okhttp3/okhttp@4.12.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Existing app dependency reused by native plugin/download manager; no new package upgrade"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-okio",
+      "name": "Okio JVM",
+      "version": "3.6.0",
+      "purl": "pkg:maven/com.squareup.okio/okio-jvm@3.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Existing app dependency reused by native plugin/download manager; no new package upgrade"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "speech-kotlin",
+      "name": "Kotlin standard library",
+      "version": "2.4.0",
+      "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "dishweaver:scope",
+          "value": "Existing app dependency reused by native plugin/download manager; no new package upgrade"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "speech-whisper",
+      "dependsOn": [
+        "speech-ggml",
+        "speech-cxx"
+      ]
+    },
+    {
+      "ref": "speech-okhttp",
+      "dependsOn": [
+        "speech-okio",
+        "speech-kotlin"
+      ]
+    },
+    {
+      "ref": "speech-okio",
+      "dependsOn": [
+        "speech-kotlin"
+      ]
+    }
+  ]
+}

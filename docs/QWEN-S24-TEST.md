@@ -38,7 +38,7 @@ there is no switch that forces Google to offer Nano to an unsupported phone.
 No developer options, USB debugging, account, subscription or API key is needed.
 Qwen does not request microphone access. Speech transcription is a separate
 Google engine with its own setup; Android can require audio permission for
-file transcription. The app never records from the microphone.
+file transcription. That import path does not record the microphone. Separate optional dictation (experimental, 0.2.18-preview) has its own explicit recording controls and acceptance checks.
 
 **Remove Qwen model** frees its installed weights without deleting recipes.
 The model is excluded from cookbook exports and Android backups. Reinstalling

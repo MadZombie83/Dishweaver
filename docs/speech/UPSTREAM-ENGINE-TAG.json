@@ -1,0 +1,24 @@
+{
+  "node_id": "TA_kwDOIEMditoAKDAwYzE2MzBjMTRmYzhmYzE4N2FhNGM1YWUzOTc1ZDgxYWMyZTY1MTc",
+  "sha": "00c1630c14fc8fc187aa4c5ae3975d81ac2e6517",
+  "url": "https://api.github.com/repos/ggml-org/whisper.cpp/git/tags/00c1630c14fc8fc187aa4c5ae3975d81ac2e6517",
+  "tagger": {
+    "name": "github-actions[bot]",
+    "email": "github-actions[bot]@users.noreply.github.com",
+    "date": "2026-11-23T17:51:07Z"
+  },
+  "object": {
+    "sha": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "type": "commit",
+    "url": "https://api.github.com/repos/ggml-org/whisper.cpp/git/commits/96ec4d9823e9d0211944172da35f9f29134af990"
+  },
+  "tag": "v1.9.6",
+  "message": "Release v1.9.6\n",
+  "verification": {
+    "verified": false,
+    "reason": "unsigned",
+    "signature": null,
+    "payload": null,
+    "verified_at": null
+  }
+}
