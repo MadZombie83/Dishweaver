@@ -1,9 +1,11 @@
 # Speech development validation — December 30, 2026
 
 Baseline: clean tracked 0.2.17 source at `2cf9550` before this work. The existing
-untracked `screenshots/` folder was preserved. At the time of this initial session,
-this was an unpublished working-tree implementation; the source version and
-application ID were unchanged, and the then-published 0.2.17 APK was untouched.
+untracked `screenshots/` folder was preserved. This first section records the
+initial implementation session, before the 0.2.18 build and publication (see the
+later sections below). At that time, this was an unpublished working-tree
+implementation; the source version and application ID were unchanged, and the
+then-published 0.2.17 APK was untouched.
 
 | Check | Outcome |
 | --- | --- |

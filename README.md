@@ -95,7 +95,7 @@ and [the test-build record](docs/TEST-BUILD-0.2.18.md).
 
 ## Current preview
 
-Current published preview: **0.2.18-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.18-preview) provides `dishweaver-0.2.18-debug.apk` and `SHA256SUMS.txt`. See [release notes](docs/RELEASE-0.2.18-preview.md) for validation scope and remaining speech limits; [safety pass notes](docs/SAFETY-PASS-0.2.17.md) describe the security work carried over from 0.2.17. The 0.2.17, 0.2.16, 0.2.15 and 0.2.14 releases remain historical. This is not a Google Play release. The 0.2.18 preview is experimental: phone speech validation is still pending.
+Current published preview: **0.2.18-preview**. The [release page](https://github.com/MadZombie83/Dishweaver/releases/tag/v0.2.18-preview) provides `dishweaver-0.2.18-debug.apk` and `SHA256SUMS.txt`. See [release notes](docs/RELEASE-0.2.18-preview.md) for validation scope and remaining speech limits; [safety pass notes](docs/SAFETY-PASS-0.2.17.md) describe the security work carried over from 0.2.17. The 0.2.17, 0.2.16, 0.2.15, 0.2.14 and 0.2.13 releases remain historical. This is not a Google Play release. The 0.2.18 preview is experimental: phone speech validation is still pending.
 
 Changes since 0.2.17-preview:
 

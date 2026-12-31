@@ -76,8 +76,10 @@ changed after the APK was built.
 - `npm run android:sync`: passed; the packaged web interface matches `dist/`
   byte-for-byte.
 - Gradle `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`:
-  **BUILD SUCCESSFUL**; **53 native JVM unit tests**, 0 failures/errors. The
-  instrumentation probes compile but were **not run** on a device.
+  **BUILD SUCCESSFUL**; **53 native JVM unit tests**, 0 failures/errors. After
+  the last interface-only edit, `:app:assembleDebug` was run again and
+  succeeded. The instrumentation probes compile but were **not run** on a
+  device.
 - `apksigner verify --print-certs`: signature valid, matching the existing
   debug key above. `aapt2 dump badging`: package, label, version/code and SDK
   levels verified.
