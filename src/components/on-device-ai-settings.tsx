@@ -173,7 +173,7 @@ export function OnDeviceAiSettings({ open, onOpenChange, onEnabledChange }: { op
     </section>
     <section className="ai-download" aria-labelledby="speech-download-title">
       <h3 id="speech-download-title">Speech recognition</h3>
-      <p className="ai-note">Reads accessible audio on this phone when captions or printed text are incomplete. Speech has its own readiness checks and downloads; Nano being ready does not mean speech is ready. Advanced is preferred when ready; Basic is the fallback. Android may request audio permission for file transcription; Dishweaver does not record your microphone.</p>
+      <p className="ai-note">Reads accessible audio on this phone when captions or printed text are incomplete. Speech has its own readiness checks and downloads; Nano being ready does not mean speech is ready. Advanced is preferred when ready; Basic is the fallback. Android may request audio permission for file transcription; this import path does not record from the microphone. Optional Voice &amp; speech dictation is separate: it records only after you choose Start recording, and inserts text only after review.</p>
       <div className="ai-download-state" role="status">
         {speechBusy ? <LoaderCircle size={18} className="loading-icon" /> : speech?.advanced === "available" || speech?.basic === "available" ? <Check size={18} /> : <Download size={18} />}
         <span>{speech ? `Advanced: ${speech.advanced || "unknown"} / Basic: ${speech.basic || "unknown"}` : "Not checked"}</span>
